@@ -7,6 +7,12 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
+  build: {
+    rolldownOptions: {
+      // Libraries get their own file, so an app update doesn't make phones download them again.
+      output: { codeSplitting: { groups: [{ name: 'libs', test: /node_modules.*\.m?js$/ }] } },
+    },
+  },
   plugins: [
     react(),
     VitePWA({

@@ -1,5 +1,3 @@
-import n5Kanji from '../data/n5-kanji.json'
-import n5Vocab from '../data/n5-vocab.json'
 import type { Deck, N5Kanji, N5Vocab, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db, getSettings } from './db'
@@ -92,6 +90,12 @@ export async function importN5Pack(): Promise<{ kanji: number; vocab: number }> 
   if (existingKanji > 0 || existingVocab > 0) {
     return { kanji: existingKanji, vocab: existingVocab }
   }
+
+  // Kept out of the main file, because most visits never need it. It is still saved for offline use.
+  const [{ default: n5Kanji }, { default: n5Vocab }] = await Promise.all([
+    import('../data/n5-kanji.json'),
+    import('../data/n5-vocab.json'),
+  ])
 
   const kanjiNotes: Note[] = (n5Kanji as N5Kanji[]).map((item) => ({
     id: `kanji_${item.character}`,

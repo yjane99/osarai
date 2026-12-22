@@ -38,9 +38,13 @@ export function SettingsScreen() {
   }
 
   async function onImportN5() {
-    const result = await importN5Pack()
-    setHasN5(true)
-    setN5Message(`Imported ${result.kanji} kanji and ${result.vocab} vocabulary items.`)
+    try {
+      const result = await importN5Pack()
+      setHasN5(true)
+      setN5Message(`Imported ${result.kanji} kanji and ${result.vocab} vocabulary items.`)
+    } catch {
+      setN5Message('The N5 pack didn’t load. Check your connection, reopen Osarai and try again.')
+    }
   }
 
   async function onExportJson() {
