@@ -246,7 +246,7 @@ export function SettingsScreen() {
           </a><br />
           <span className="jp" lang="ja">ヤシュ・ジャネ</span>
         </p>
-        <p className="muted">Free, with no ads or accounts. Your progress stays on your device.</p>
+        <p className="muted">Free, with no ads or accounts. Your progress stays on your device. Visits are counted anonymously, without cookies.</p>
         <a className="btn" href="https://github.com/yjane99/osarai" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
         <Link className="btn" to="/sources">Sources and licenses</Link>
         <small className="muted">Version {__APP_VERSION__}</small>

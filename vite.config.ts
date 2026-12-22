@@ -6,7 +6,11 @@ import { VitePWA } from 'vite-plugin-pwa'
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    // Vercel sets this while it builds.
+    __ON_VERCEL__: JSON.stringify(process.env.VERCEL === '1'),
+  },
   build: {
     rolldownOptions: {
       // Libraries get their own file, so an app update doesn't make phones download them again.

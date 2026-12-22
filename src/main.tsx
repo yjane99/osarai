@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router-dom'
 import './index.css'
 import { ensureBaseData } from './lib/seed'
 import { dismissSplash } from './lib/splash'
+import { countVisits } from './lib/visits'
 import { createAppRouter, routerReady } from './router'
 
 /** Everything that happens once per launch lives here, outside React. */
@@ -20,6 +21,7 @@ async function start() {
     </StrictMode>,
   )
   dismissSplash()
+  countVisits()
 }
 
 void start()
