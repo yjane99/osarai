@@ -4,6 +4,8 @@
 
 Local-first Japanese spaced repetition PWA. Study kana, kanji, and vocabulary in the browser, then add it to your Home Screen on iPhone or Android.
 
+**[Open Osarai →](https://osarai.vercel.app)**
+
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/1-home.png" width="240" alt="Home page with today’s reviews and the smart quiz"></td>
