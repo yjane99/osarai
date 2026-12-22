@@ -1,4 +1,6 @@
-# Osarai
+# Osarai · お<ruby>復習<rp>(</rp><rt>さら</rt><rp>)</rp></ruby>い
+
+*Osarai* (おさらい) means going back over what you have learned.
 
 Local-first Japanese spaced repetition PWA. Study kana, kanji, and vocabulary in the browser, then add it to the iPhone Home Screen.
 
