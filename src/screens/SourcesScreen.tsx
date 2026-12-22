@@ -21,7 +21,8 @@ export function SourcesScreen() {
           English text is set in Zen Maru Gothic, © 2021 The Zen Maru Gothic Authors, under the{' '}
           <a href="/zen-maru-gothic-license.txt">SIL Open Font License 1.1</a>.
         </p>
-        <p>The adapted N5 word and kanji lists in this app remain under CC BY-SA 4.0. The application code is separate.</p>
+        <p>The adapted N5 word and kanji lists in this app remain under{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The application code is separate.</p>
         <p>
           <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a>
           {' · '}
