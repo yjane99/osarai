@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Osarai" />
+    <!-- iPhone launch pictures, one per screen size. Made by scripts/make-icons.mjs. -->
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/640x1136.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/750x1334.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1242x2208.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1284x2778.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1290x2796.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1206x2622.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1260x2736.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1320x2868.png" />
+    <title>Osarai</title>
+    <!-- Kept inline so it shows before the app's own files arrive. -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: #f6f1e7;
+        color: #1c2b28;
+        font: 700 24px/1.45 "Zen Maru Gothic Latin", "Hiragino Sans", "Noto Sans JP", sans-serif;
+        transition: opacity 200ms ease-out;
+      }
+      #splash.done { opacity: 0; pointer-events: none; }
+      #splash .mark {
+        width: 96px;
+        height: 96px;
+        border-radius: 24px;
+        display: grid;
+        place-items: center;
+        background: #c23b22;
+        color: white;
+        font-size: 51.2px;
+      }
+      /* The crow: Yatagarasu, the three-legged guide sent by Amaterasu. */
+      #splash .mark { position: relative; }
+      #splash .crow { position: absolute; left: 50%; bottom: calc(100% - 1px); width: 64px; height: 56px; margin-left: -32px; }
+      #splash .crow span { display: block; }
+      #splash .crow svg { display: block; width: 100%; height: 100%; overflow: visible; }
+      #splash .wing { opacity: 0; transform-origin: 30px 28px; }
+      /* First open of the day: one lap around the seal, then he lands. Side-to-side and up-and-down
+         run separately, which is what curves the path. Transform and opacity only, so it stays smooth while the app loads. */
+      #splash.fly .crow { animation: crow-x 2s cubic-bezier(0.37, 0, 0.63, 1); }
+      #splash.fly .crow-y { animation: crow-y 2s cubic-bezier(0.37, 0, 0.63, 1); }
+      #splash.fly .crow-turn { animation: crow-turn 2s linear; }
+      #splash.fly .crow-land { transform-origin: 50% 100%; animation: crow-land 240ms ease-out 1.96s; }
+      #splash.fly .wing { animation: crow-show 2s linear, crow-flap 120ms ease-in-out infinite alternate; }
+      #splash.fly .rest { animation: crow-hide 2s linear; }
+      @keyframes crow-x { 28% { transform: translateX(min(130px, 50vw - 42px)); } 66% { transform: translateX(max(-130px, 42px - 50vw)); } }
+      @keyframes crow-y { 14% { transform: translateY(-70px); } 47% { transform: translateY(215px); } 82% { transform: translateY(-80px); } }
+      @keyframes crow-turn { 0%, 26% { transform: scaleX(1); } 31%, 63% { transform: scaleX(-1); } 68%, 100% { transform: scaleX(1); } }
+      @keyframes crow-land { 40% { transform: scale(1.1, 0.84); } }
+      @keyframes crow-show { 0%, 97% { opacity: 1; } 98%, 100% { opacity: 0; } }
+      @keyframes crow-hide { 0%, 97% { opacity: 0; } 98%, 100% { opacity: 1; } }
+      @keyframes crow-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.6); } }
+      /* In a browser tab, show the seal only when loading is slow enough to notice. */
+      @media (display-mode: browser) {
+        #splash:not(.fly) > * { animation: splash-in 200ms ease-out 300ms backwards; }
+      }
+      @keyframes splash-in { from { opacity: 0; } }
+    </style>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true">
+      <span class="mark" lang="ja">お
+        <span class="crow"><span class="crow-y"><span class="crow-turn"><span class="crow-land">
+          <svg viewBox="0 0 64 56">
+            <path class="wing" fill="#33454f" d="M31 28C22 17 23 5 30-6l3 6 4-4 1 7 4-1c2 9 0 18-3 26z" />
+            <g class="rest" fill="none" stroke="#3d4b52" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"><path d="M22 43v11h3M29 44v10h3M36 43v11h3" /></g>
+            <path fill="#141b21" d="M17 27-3 38l5 2-3 4 7-1-1 4 19-3z" />
+            <ellipse fill="#141b21" cx="28" cy="33" rx="17.500" ry="13.500" transform="rotate(-10 28 33)" />
+            <path fill="#141b21" d="M31 14l-6-4 7 0-3-5 8 3zM45 30l4 6-6-2-1 5-5-5z" />
+            <path fill="#27323a" d="M46 23.500 66 25c-5 3-11 4.500-19 4.500z" />
+            <path fill="#3f4e57" d="M47 13c9 0 18 4 24 12.500-8-1.800-15-2-24-1.500z" />
+            <circle fill="#141b21" cx="41" cy="20" r="13" />
+            <circle fill="#f4b52e" cx="44" cy="19.500" r="5.200" />
+            <circle fill="#141b21" cx="45.300" cy="20" r="3" />
+            <circle fill="#fffaf2" cx="46.500" cy="18.900" r="1.100" />
+            <path fill="#141b21" d="M36 11.500 51.500 18.500V10z" />
+            <path class="rest" fill="#33454f" d="M35 29c-9-4-20-1-26 9l6-1-1 4 6-2 1 3c8 0 14-5 14-13z" />
+            <path class="wing" fill="#33454f" d="M20 30C10 21 6 8 9-5l5 5 2-6 5 7 4-4c8 8 11 20 9 33z" />
+          </svg>
+        </span></span></span></span>
+      </span>
+      <span>Osarai</span>
+    </div>
+    <script>
+      // The crow flies once a day, and not for people who ask for less motion. Add ?crow to the address to see him again.
+      (function () {
+        var splash = document.getElementById('splash')
+        var today = new Date().toDateString()
+        var seen = today
+        try {
+          seen = localStorage.getItem('osarai-crow')
+          localStorage.setItem('osarai-crow', today)
+        } catch (e) {}
+        var wanted = seen !== today || new URLSearchParams(location.search).has('crow')
+        if (wanted && !matchMedia('(prefers-reduced-motion: reduce)').matches) splash.classList.add('fly')
+      })()
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
