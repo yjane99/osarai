@@ -26,6 +26,21 @@ Local-first Japanese spaced repetition PWA. Study kana, kanji, and vocabulary in
 
 <sub>Swipe or scroll sideways to see them all. The study data is made up.</sub>
 
+## Why Osarai?
+
+I wanted to learn Japanese. Most of the apps I found wanted a subscription first. So I built my own, which is also an excellent way to put off studying.
+
+- **Free.** No ads, no account, and no paywall standing between you and 水.
+- **No lock-in.** Your progress stays on your device, you can export it whenever you like, and the code is open. If you leave, the crow will be sad, but it won't keep your data.
+
+## Why no reminders?
+
+Apple and Google let native apps schedule reminders on your phone. Web apps are, for now, politely not invited. The way around it is to run a push server, and Osarai happily doesn't have one.
+
+So the crow can't nag you. A daily alarm in your clock app does the job, and that's free too.
+
+Then again, a goal that matters to you shouldn't need a notification. Bring your own urgency and agency, and the crow will bring the flashcards.
+
 ## Run
 
 ```bash
