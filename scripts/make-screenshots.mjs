@@ -158,14 +158,26 @@ const panelPage = ({ jp, title, tone, crow: withCrow, offline }, shot) => `<!doc
   <div class="screen"><span class="clock">9:41</span><span class="island"></span><span class="signs">${offline ? plane : wifi}${battery}</span><img src="data:image/png;base64,${shot}"></div>
 </div></html>`
 
-/** The app icon in an Open button, for the README heading. One picture, because GitHub removes custom styles.
-    Small enough to fit beside the title on a phone. */
-const OPEN = { width: 84, height: 36 }
-const openPage = `<!doctype html><html lang="en"><style>${fonts}
-  body { margin: 0; }
-  div { box-sizing: border-box; width: ${OPEN.width}px; height: ${OPEN.height}px; padding: 0 11px 0 4px; display: flex; align-items: center; justify-content: space-between; border-radius: 12px; background: #ece2d0; color: #1c2b28; font: 700 15px/1 "Zen Maru Gothic Latin", sans-serif; }
-  img { width: 28px; height: 28px; }
-</style><div><img src="data:image/png;base64,${readFileSync(join(root, 'public/icon-192.png'), 'base64')}"><span>Open</span></div></html>`
+/** The README header, laid out like an App Store listing. Drawn as a picture because GitHub removes custom styles,
+    once for each GitHub theme because the text has no background. */
+const HEADER = { width: 400, height: 124 }
+const HEADER_THEMES = { light: { text: '#1c2b28', soft: '#66736d' }, dark: { text: '#f0f6fc', soft: '#9aa5ad' } }
+const icon = readFileSync(join(root, 'public/icon-512.png'), 'base64')
+const headerPage = ({ text, soft }) => `<!doctype html><html lang="en"><style>${fonts}
+  * { box-sizing: border-box; margin: 0; }
+  body { width: ${HEADER.width}px; height: ${HEADER.height}px; padding: 2px 0; display: flex; gap: 20px; color: ${text}; font-family: "Zen Maru Gothic Latin", "Hiragino Sans", sans-serif; }
+  img { flex: none; width: 120px; height: 120px; }
+  div { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; }
+  h1 { font-size: 31px; font-weight: 900; line-height: 40px; white-space: nowrap; }
+  h1 span { margin-left: 5px; font-size: 18px; font-weight: 600; color: ${soft}; }
+  rt { font-size: 10px; font-weight: 500; }
+  h1 + p { font-size: 17px; font-weight: 500; line-height: 22px; color: ${soft}; }
+  .get { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 500; line-height: 13px; color: ${soft}; }
+  b { padding: 0 24px; border-radius: 17px; background: #c23b22; color: #fffaf2; font-size: 17px; font-weight: 700; line-height: 34px; }
+</style><img src="data:image/png;base64,${icon}"><div>
+  <section><h1>Osarai<span lang="ja">お<ruby>復習<rt>さら</rt></ruby>い</span></h1><p>A little Japanese, every day</p></section>
+  <p class="get"><b>Open</b><span>No In-App<br>Purchases</span></p>
+</div></html>`
 
 mkdirSync(out, { recursive: true })
 const temp = mkdtempSync(join(tmpdir(), 'osarai-screenshots-'))
@@ -258,8 +270,11 @@ try {
   }
 
   await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
-  writeFileSync(join(root, 'docs/open-osarai.png'), Buffer.from(await draw(openPage, OPEN.width, OPEN.height, 3), 'base64'))
-  console.log('docs/open-osarai.png')
+  for (const [theme, colours] of Object.entries(HEADER_THEMES)) {
+    const picture = await draw(headerPage(colours), HEADER.width, HEADER.height, 3)
+    writeFileSync(join(root, `docs/header-${theme}.png`), Buffer.from(picture, 'base64'))
+    console.log(`docs/header-${theme}.png`)
+  }
   socket.close()
 } finally {
   const closed = new Promise((resolve) => chrome.once('close', resolve))

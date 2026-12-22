@@ -1,4 +1,11 @@
-# <a href="https://osarai.vercel.app"><img align="right" src="docs/open-osarai.png" width="84" height="36" alt="Open Osarai"></a>Osarai · お<ruby>復習<rp>(</rp><rt>さら</rt><rp>)</rp></ruby>い
+<h1>
+  <a href="https://osarai.vercel.app">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/header-dark.png">
+      <img src="docs/header-light.png" width="400" alt="Osarai お復習い: a little Japanese, every day. Open the app. No in-app purchases.">
+    </picture>
+  </a>
+</h1>
 
 *Osarai* (おさらい) means going back over what you have learned.
 
