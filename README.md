@@ -2,7 +2,7 @@
 
 *Osarai* (おさらい) means going back over what you have learned.
 
-Local-first Japanese spaced repetition PWA. Study kana, kanji, and vocabulary in the browser, then add it to the iPhone Home Screen.
+Local-first Japanese spaced repetition PWA. Study kana, kanji, and vocabulary in the browser, then add it to your Home Screen on iPhone or Android.
 
 <table>
   <tr>
@@ -55,7 +55,7 @@ npm run build
 npm run preview
 ```
 
-Data stays in IndexedDB. Export a JSON backup from Settings before moving from Safari to the Home Screen app.
+Data stays in IndexedDB. On iPhone, export a JSON backup from Settings before moving from Safari to the Home Screen app, because the two keep separate data. On Android, the installed app shares its data with the browser you installed it from.
 
 ## Licence
 

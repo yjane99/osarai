@@ -9,6 +9,22 @@ import type { LoaderData, settingsLoader } from '../lib/loaders'
 import { importN5Pack, n5Imported } from '../lib/seed'
 import type { Note, Settings } from '../types'
 
+type Device = 'iphone' | 'android' | 'other'
+
+const DEVICE_NAME = { iphone: 'iPhone', android: 'Android' }
+
+const BACKUP_NOTE: Record<Device, string> = {
+  iphone: 'Safari and the Home Screen app keep separate data. Export before installing, then import inside the installed app.',
+  android: 'The installed app shares its data with the browser you installed it from. Export now and then, because clearing that browser’s site data clears this too.',
+  other: 'Export now and then, because clearing this browser’s site data clears your progress too. You can import the backup on another device.',
+}
+
+/** Only used to pick which instructions to show. */
+function currentDevice(): Device {
+  if (/android/i.test(navigator.userAgent)) return 'android'
+  return /iphone|ipod/i.test(navigator.userAgent) ? 'iphone' : 'other'
+}
+
 export function SettingsScreen() {
   const saved = useLoaderData() as LoaderData<typeof settingsLoader>
   const [settings, setSettings] = useState(saved.settings)
@@ -100,6 +116,7 @@ export function SettingsScreen() {
     setMessage(`Imported ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} from CSV.${skipped ? ` Skipped ${skipped} you already have.` : ''}`)
   }
 
+  const device = currentDevice()
   const standalone = window.matchMedia('(display-mode: standalone)').matches
 
   return (
@@ -161,7 +178,7 @@ export function SettingsScreen() {
 
       <div className="card stack">
         <h2>Backup</h2>
-        <p className="muted">Safari and the Home Screen app keep separate data. Export before installing, then import inside the installed app.</p>
+        <p className="muted">{BACKUP_NOTE[device]}</p>
         <button className="btn" onClick={() => void onExportJson()}>Export JSON backup</button>
         <button className="btn" onClick={() => void onExportCsv()}>Export notes CSV</button>
         <label className="file-picker">
@@ -182,15 +199,29 @@ export function SettingsScreen() {
       </div>
 
       <div className="card stack">
-        <h2>Install on iPhone</h2>
-        {standalone ? <p>This is running as a Home Screen app.</p> : (
-          <ol>
-            <li>Open this site in Safari.</li>
-            <li>Tap Share, then Add to Home Screen.</li>
-            <li>Keep Open as Web App on, then tap Add.</li>
-            <li>Study from that icon so progress stays in one place.</li>
-          </ol>
-        )}
+        <h2>{device === 'other' ? 'Install on your phone' : `Install on ${DEVICE_NAME[device]}`}</h2>
+        {standalone ? <p>This is running as an installed app.</p> : null}
+        {!standalone && device !== 'android' ? (
+          <>
+            {device === 'other' ? <h3>iPhone</h3> : null}
+            <ol>
+              <li>Open this site in Safari.</li>
+              <li>Tap Share, then Add to Home Screen.</li>
+              <li>Keep Open as Web App on, then tap Add.</li>
+              <li>Study from that icon so progress stays in one place.</li>
+            </ol>
+          </>
+        ) : null}
+        {!standalone && device !== 'iphone' ? (
+          <>
+            {device === 'other' ? <h3>Android</h3> : null}
+            <ol>
+              <li>Open this site in Chrome.</li>
+              <li>Tap the ⋮ menu, then Add to Home screen or Install app.</li>
+              <li>Tap Install.</li>
+            </ol>
+          </>
+        ) : null}
       </div>
 
       <div className="card stack about">
