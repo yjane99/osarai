@@ -1,38 +1,18 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useLoaderData, useNavigate } from 'react-router-dom'
 import { Ring } from '../components/Ring'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { answerFor, promptFor } from '../lib/cards'
-import { db } from '../lib/db'
+import type { LoaderData, quizLoader } from '../lib/loaders'
 import { startSession } from '../lib/session'
-import { answerMs, formatTime, isRight, quizHistory, type QuizRecord } from '../lib/stats'
-import type { CardRecord, Note, ReviewLogRecord } from '../types'
-
-interface QuizData {
-  quiz: QuizRecord | undefined
-  rows: Array<{ log: ReviewLogRecord; card?: CardRecord; note?: Note }>
-}
+import { answerMs, formatTime, isRight } from '../lib/stats'
 
 /** One past quiz, question by question. */
 export function QuizScreen() {
-  const { id = '' } = useParams()
+  const { quiz, rows } = useLoaderData() as LoaderData<typeof quizLoader>
   const navigate = useNavigate()
-  const [data, setData] = useState<QuizData | null>(null)
   const [onlyMissed, setOnlyMissed] = useState(false)
 
-  useEffect(() => {
-    void (async () => {
-      const quiz = quizHistory(await db.reviewLogs.toArray()).find((item) => item.id === id)
-      const answers = quiz?.answers ?? []
-      const cards = await db.cards.bulkGet(answers.map((log) => log.cardId))
-      const notes = await db.notes.bulkGet(answers.map((log) => log.noteId))
-      setData({ quiz, rows: answers.map((log, index) => ({ log, card: cards[index], note: notes[index] })) })
-    })()
-  }, [id])
-
-  if (!data) return <main className="screen"><ScreenHeader title="Quiz" fallback="/stats?tab=quizzes" /></main>
-
-  const { quiz, rows } = data
   if (!quiz) {
     return (
       <main className="screen stack">

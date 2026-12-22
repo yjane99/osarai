@@ -1,38 +1,38 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { answerFor } from '../lib/cards'
-import { canSpeakJapanese, speakJapanese } from '../lib/speech'
+import type { ReviewQuestion } from '../lib/loaders'
+import { speakJapanese, useJapaneseVoice } from '../lib/speech'
+import { useKeydown } from '../lib/useKeydown'
 import type { CardRecord, Note, Settings } from '../types'
 import { JapaneseText } from './JapaneseText'
 
 const NEXT_DELAY_MS = 550
 
-/** One question, one tap. Right answers move on by themselves; misses wait so the answer can sink in. */
+const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+/**
+ * One question, one tap. Right answers move on by themselves; misses wait so the answer can sink in.
+ * Give it a new `key` for each question, so it always starts fresh.
+ */
 export function TapQuiz({
-  note,
-  card,
-  options,
+  question,
   settings,
-  index,
-  total,
   onAnswer,
   onNext,
 }: {
-  note: Note
-  card: CardRecord
-  options: string[]
+  question: ReviewQuestion
   settings: Settings
-  index: number
-  total: number
   /** Saves the result. */
-  onAnswer: (correct: boolean) => Promise<void>
+  onAnswer: (correct: boolean, elapsedMs: number) => Promise<void>
   onNext: () => Promise<void>
 }) {
+  const { card, note, options, index, total } = question
+  const [startedAt] = useState(() => Date.now())
   // undefined: not answered yet. null: "I don't know".
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
-  const [voice, setVoice] = useState(canSpeakJapanese)
+  const voice = useJapaneseVoice()
   const saving = useRef<Promise<void> | null>(null)
-  const timer = useRef(0)
 
   const answer = answerFor(note, card.cardType)
   const answered = picked !== undefined
@@ -40,41 +40,25 @@ export function TapQuiz({
   const recall = card.cardType === 'production'
   const tileLang = card.cardType === 'recognition' ? undefined : 'ja'
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-
-  // Some browsers load their voices a moment after the page opens.
-  useEffect(() => {
-    if (!('speechSynthesis' in window)) return
-    const update = () => setVoice(canSpeakJapanese())
-    window.speechSynthesis.addEventListener?.('voiceschanged', update)
-    // The event can fire before we listen, or never, so look again too.
-    const checks = [100, 1000].map((delay) => window.setTimeout(update, delay))
-    return () => {
-      window.speechSynthesis.removeEventListener?.('voiceschanged', update)
-      checks.forEach((check) => window.clearTimeout(check))
-    }
-  }, [])
-
-  function pick(option: string | null) {
-    if (saving.current) return
-    setPicked(option)
-    saving.current = onAnswer(option === answer)
-    if (option === answer) timer.current = window.setTimeout(() => void next(), NEXT_DELAY_MS)
-  }
-
   async function next() {
     await saving.current
     await onNext()
   }
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
-      const option = options[Number(event.key) - 1]
-      if (option) pick(option)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+  async function pick(option: string | null) {
+    if (saving.current) return
+    const right = option === answer
+    setPicked(option)
+    saving.current = onAnswer(right, Date.now() - startedAt)
+    if (!right) return
+    // Safe if you leave during the pause: moving on only reads the page's data again.
+    await pause(NEXT_DELAY_MS)
+    await next()
+  }
+
+  useKeydown((event) => {
+    const option = options[Number(event.key) - 1]
+    if (option) void pick(option)
   })
 
   function tileState(option: string) {
@@ -109,11 +93,11 @@ export function TapQuiz({
         ) : (
           <JapaneseText note={note} settings={settings} hideReading={card.cardType === 'reading'} hideRomaji={card.cardType === 'reading' || note.kind === 'kana'} large />
         )}
-        <p className="muted">{question(note, card.cardType)}</p>
+        <p className="muted">{questionLabel(note, card.cardType)}</p>
       </div>
 
       <div className="tap-status" aria-live="polite">
-        {!answered ? <button className="btn tap-unsure" onClick={() => pick(null)}>I don’t know</button> : null}
+        {!answered ? <button className="btn tap-unsure" onClick={() => void pick(null)}>I don’t know</button> : null}
         {answered && correct ? <strong>Correct</strong> : null}
         {answered && !correct ? (
           <>
@@ -125,7 +109,7 @@ export function TapQuiz({
 
       <div className="tap-grid">
         {options.map((option) => (
-          <button key={option} className={`tap-tile ${tileSize(option)} ${tileState(option)}`} lang={tileLang} disabled={answered} onClick={() => pick(option)}>
+          <button key={option} className={`tap-tile ${tileSize(option)} ${tileState(option)}`} lang={tileLang} disabled={answered} onClick={() => void pick(option)}>
             <span>{option}</span>
           </button>
         ))}
@@ -134,7 +118,7 @@ export function TapQuiz({
   )
 }
 
-function question(note: Note, cardType: CardRecord['cardType']): string {
+function questionLabel(note: Note, cardType: CardRecord['cardType']): string {
   if (note.kind === 'kana') return note.script === 'katakana' ? 'Katakana' : 'Hiragana'
   if (cardType === 'reading') return 'How is it read?'
   return cardType === 'production' ? 'Which one is it?' : 'What does it mean?'

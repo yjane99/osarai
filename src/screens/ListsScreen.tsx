@@ -1,27 +1,20 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { db } from '../lib/db'
+import type { listsLoader, LoaderData } from '../lib/loaders'
 import { cardsForNotes } from '../lib/queue'
 import { startSession } from '../lib/session'
-import type { Note, StudyList } from '../types'
+import type { StudyList } from '../types'
 
 const PREVIEW = 12
 
 export function ListsScreen() {
+  const { lists, notes } = useLoaderData() as LoaderData<typeof listsLoader>
   const navigate = useNavigate()
-  const [lists, setLists] = useState<StudyList[] | null>(null)
-  const [notes, setNotes] = useState<Record<string, Note>>({})
+  const { revalidate } = useRevalidator()
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
-
-  useEffect(() => {
-    void (async () => {
-      const all = await db.notes.toArray()
-      setNotes(Object.fromEntries(all.map((note) => [note.id, note])))
-      setLists(await db.lists.toArray())
-    })()
-  }, [])
 
   async function practice(list: StudyList) {
     const cards = await cardsForNotes(list.noteIds)
@@ -31,7 +24,7 @@ export function ListsScreen() {
 
   async function update(list: StudyList, patch: Partial<StudyList>) {
     await db.lists.update(list.id, patch)
-    setLists(await db.lists.toArray())
+    await revalidate()
   }
 
   async function finishEditing(list: StudyList) {
@@ -43,7 +36,7 @@ export function ListsScreen() {
   async function remove(list: StudyList) {
     if (!window.confirm(`Delete the list "${list.name}"? The items stay in your library.`)) return
     await db.lists.delete(list.id)
-    setLists(await db.lists.toArray())
+    await revalidate()
     setEditing(null)
   }
 
@@ -52,8 +45,8 @@ export function ListsScreen() {
       <ScreenHeader title="Lists" fallback="/">
         <Link className="btn" to="/library" state={{ select: true }}>New list</Link>
       </ScreenHeader>
-      {lists?.length === 0 ? <p className="muted">Select items in the library, then tap Add to list.</p> : null}
-      {lists?.map((list) => {
+      {lists.length === 0 ? <p className="muted">Select items in the library, then tap Add to list.</p> : null}
+      {lists.map((list) => {
         const items = list.noteIds.filter((id) => notes[id])
         const isEditing = editing === list.id
         return (

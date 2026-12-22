@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
-import { db, getSettings } from '../lib/db'
 import { HIRAGANA_ROWS, katakanaOf } from '../lib/kana'
+import type { libraryLoader, LoaderData } from '../lib/loaders'
 import { cardsForNotes } from '../lib/queue'
 import { matchesQuery } from '../lib/search'
 import { startSession } from '../lib/session'
-import { masteryLevel, noteAccuracy } from '../lib/stats'
-import type { Note, Settings } from '../types'
+import type { Note } from '../types'
 
 type Tab = 'hiragana' | 'katakana' | 'kanji' | 'vocab'
 const TABS: Tab[] = ['hiragana', 'katakana', 'kanji', 'vocab']
@@ -18,48 +17,39 @@ function isInTab(note: Note, tab: Tab): boolean {
   return note.kind === 'kana' && note.script === tab
 }
 
-// Kept while the app is open, so Back returns to the same tab, filter and scroll position.
-const lastView = { tab: 'hiragana' as Tab, level: null as string | null, query: '', scrollY: 0 }
+interface View {
+  tab: Tab
+  level: string | null
+  query: string
+}
+
+// Kept while the app is open. Each visit has its own entry, so Back finds the page as you left it,
+// and a new visit starts on the last tab with the filters cleared.
+const views = new Map<string, View>()
+let lastTab: Tab = 'hiragana'
 
 export function LibraryScreen() {
+  const { key, state } = useLocation()
+  return <Library key={key} visit={key} startSelecting={Boolean((state as { select?: boolean } | null)?.select)} />
+}
+
+function Library({ visit, startSelecting }: { visit: string; startSelecting: boolean }) {
+  const { notes, settings, lists, mastery } = useLoaderData() as LoaderData<typeof libraryLoader>
   const navigate = useNavigate()
-  const startSelecting = Boolean((useLocation().state as { select?: boolean } | null)?.select)
-  const isBack = useNavigationType() === 'POP'
-  const [restored] = useState(() => (isBack ? { ...lastView } : { ...lastView, level: null, query: '', scrollY: 0 }))
-  const [tab, setTab] = useState<Tab>(restored.tab)
-  const [notes, setNotes] = useState<Note[]>([])
-  const [settings, setSettings] = useState<Settings | null>(null)
-  const [query, setQuery] = useState(restored.query)
+  const { revalidate } = useRevalidator()
+  const [view, setView] = useState<View>(() => views.get(visit) ?? { tab: lastTab, level: null, query: '' })
   const [selecting, setSelecting] = useState(startSelecting)
-  const [level, setLevel] = useState<string | null>(restored.level)
   const [listing, setListing] = useState(false)
   const [listedIn, setListedIn] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const [mastery, setMastery] = useState<Record<string, number>>({})
+  const { tab, level, query } = view
 
-  useEffect(() => {
-    void (async () => {
-      setNotes(await db.notes.toArray())
-      setSettings(await getSettings())
-      const logs = await db.reviewLogs.toArray()
-      const next: Record<string, number> = {}
-      for (const note of await db.notes.toArray()) {
-        const stats = noteAccuracy(logs, note.id)
-        next[note.id] = masteryLevel(stats.accuracy, stats.reviews)
-      }
-      setMastery(next)
-    })()
-  }, [])
-
-  useEffect(() => {
-    Object.assign(lastView, { tab, level, query })
-  }, [tab, level, query])
-
-  useLayoutEffect(() => () => { lastView.scrollY = window.scrollY }, [])
-
-  useLayoutEffect(() => {
-    if (notes.length > 0 && restored.scrollY > 0) window.scrollTo(0, restored.scrollY)
-  }, [notes, restored])
+  function change(patch: Partial<View>) {
+    const next = { ...view, ...patch }
+    setView(next)
+    views.set(visit, next)
+    lastTab = next.tab
+  }
 
   const inTab = useMemo(() => notes.filter((note) => isInTab(note, tab)), [notes, tab])
 
@@ -105,7 +95,7 @@ export function LibraryScreen() {
 
       <div className="row">
         {TABS.map((item) => (
-          <button key={item} className={`chip ${tab === item ? 'primary' : ''}`} aria-pressed={tab === item} onClick={() => { setTab(item); setLevel(null) }}>
+          <button key={item} className={`chip ${tab === item ? 'primary' : ''}`} aria-pressed={tab === item} onClick={() => change({ tab: item, level: null })}>
             {item}
           </button>
         ))}
@@ -114,20 +104,20 @@ export function LibraryScreen() {
       {levels.length > 1 ? (
         <div className="row" role="group" aria-label="JLPT level">
           {[null, ...levels].map((item) => (
-            <button key={item ?? 'all'} className={`chip ${level === item ? 'primary' : ''}`} aria-pressed={level === item} onClick={() => setLevel(item)}>
+            <button key={item ?? 'all'} className={`chip ${level === item ? 'primary' : ''}`} aria-pressed={level === item} onClick={() => change({ level: item })}>
               {item === null ? 'All levels' : item || 'No level'}
             </button>
           ))}
         </div>
       ) : null}
 
-      <input className="search" placeholder="Search kanji, romaji or English" autoCapitalize="none" autoCorrect="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <input className="search" placeholder="Search kanji, romaji or English" autoCapitalize="none" autoCorrect="off" value={query} onChange={(event) => change({ query: event.target.value })} />
 
       {elsewhere.length > 0 ? (
         <div className="row">
           <span className="muted">Also in</span>
           {elsewhere.map((item) => (
-            <button key={item.tab} className="chip" onClick={() => { setTab(item.tab); setLevel(null) }}>{item.tab} · {item.count}</button>
+            <button key={item.tab} className="chip" onClick={() => change({ tab: item.tab, level: null })}>{item.tab} · {item.count}</button>
           ))}
         </div>
       ) : null}
@@ -146,7 +136,7 @@ export function LibraryScreen() {
       )}
 
       {selecting && listing && selected.length > 0 ? (
-        <AddToList noteIds={selected} onDone={(name) => { setListedIn(name); setListing(false) }} />
+        <AddToList lists={lists} noteIds={selected} onDone={(name) => { setListedIn(name); setListing(false); void revalidate() }} />
       ) : null}
       {listedIn ? <p className="muted" role="status">Added to {listedIn}.</p> : null}
 
@@ -159,7 +149,7 @@ export function LibraryScreen() {
           selecting={selecting}
           selected={selected}
           mastery={mastery}
-          showRomaji={Boolean(settings?.showRomaji)}
+          showRomaji={settings.showRomaji}
           onToggle={toggle}
         />
       ) : tab === 'kanji' ? (
@@ -185,7 +175,7 @@ export function LibraryScreen() {
               ) : null}
               <Link to={`/entry/${note.id}`} style={{ flex: 1, textDecoration: 'none' }}>
                 <div className="jp" lang="ja" style={{ fontSize: '1.3rem' }}>{note.expression}</div>
-                <div className="muted" lang={settings?.showFurigana ? 'ja' : undefined}>{settings?.showFurigana ? note.reading : note.meaning}</div>
+                <div className="muted" lang={settings.showFurigana ? 'ja' : undefined}>{settings.showFurigana ? note.reading : note.meaning}</div>
               </Link>
             </div>
           ))}

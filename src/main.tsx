@@ -1,16 +1,25 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { RouterProvider } from 'react-router-dom'
 import './index.css'
-import App from './App.tsx'
 import { ensureBaseData } from './lib/seed'
+import { dismissSplash } from './lib/splash'
+import { createAppRouter, routerReady } from './router'
 
-void ensureBaseData().then(() => {
+/** Everything that happens once per launch lives here, outside React. */
+async function start() {
+  // Asks the browser not to clear study data when space runs low.
+  void navigator.storage?.persist?.()
+  // If storage is blocked, still open: the pages then explain what went wrong instead of an endless splash.
+  await ensureBaseData().catch(console.error)
+  const router = createAppRouter()
+  await routerReady(router)
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </StrictMode>,
   )
-})
+  dismissSplash()
+}
+
+void start()

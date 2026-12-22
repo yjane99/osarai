@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
 import { FuriganaExample, JapaneseText } from '../components/JapaneseText'
 import { NoteForm } from '../components/NoteForm'
 import { ScreenHeader } from '../components/ScreenHeader'
-import { db, getSettings } from '../lib/db'
+import type { entryLoader, LoaderData } from '../lib/loaders'
 import { deleteNote, saveNote, type NoteDraft } from '../lib/notes'
 import { cardsForNotes } from '../lib/queue'
 import { startSession } from '../lib/session'
 import { noteAccuracy } from '../lib/stats'
 import { useGoBack } from '../lib/useGoBack'
-import type { Note, Settings } from '../types'
+import type { Note } from '../types'
 
 function headerTitle(note: Note): string {
   const kind = { kana: note.script === 'katakana' ? 'Katakana' : 'Hiragana', kanji: 'Kanji', vocab: 'Word', custom: 'My note' }[note.kind]
@@ -18,43 +18,41 @@ function headerTitle(note: Note): string {
 }
 
 export function EntryScreen() {
-  const { id } = useParams()
+  const data = useLoaderData() as LoaderData<typeof entryLoader>
+  if (!data.note) {
+    return (
+      <main className="screen stack">
+        <ScreenHeader title="Not found" fallback="/library" />
+        <p className="muted">This item is no longer here.</p>
+      </main>
+    )
+  }
+  return <Entry key={data.note.id} {...data} note={data.note} />
+}
+
+function Entry({ note, logs, settings, lists }: LoaderData<typeof entryLoader> & { note: Note }) {
   const navigate = useNavigate()
   const goBack = useGoBack('/notes')
-  const [note, setNote] = useState<Note | null>(null)
-  const [settings, setSettings] = useState<Settings | null>(null)
-  const [stats, setStats] = useState({ reviews: 0, accuracy: 0, avgMs: 0, wrong: 0 })
+  const { revalidate } = useRevalidator()
   const [editing, setEditing] = useState(false)
   const [listing, setListing] = useState(false)
   const [listedIn, setListedIn] = useState('')
 
-  useEffect(() => {
-    void (async () => {
-      if (!id) return
-      setNote((await db.notes.get(id)) ?? null)
-      setSettings(await getSettings())
-      const logs = await db.reviewLogs.toArray()
-      setStats(noteAccuracy(logs, id))
-    })()
-  }, [id])
-
-  if (!note || !settings) return <main className="screen">Loading…</main>
+  const stats = noteAccuracy(logs, note.id)
 
   async function practice() {
-    if (!note) return
     const cards = await cardsForNotes([note.id])
     await startSession(cards.map((card) => card.id), 'practice', note.expression, 'tap')
     navigate('/review')
   }
 
   async function saveEdit(draft: NoteDraft) {
-    if (!note) return
-    setNote(await saveNote({ ...note, ...draft }))
+    await saveNote({ ...note, ...draft })
+    await revalidate()
     setEditing(false)
   }
 
   async function remove() {
-    if (!note) return
     if (!window.confirm(`Delete "${note.expression}" and its cards? This cannot be undone.`)) return
     await deleteNote(note.id)
     goBack()
@@ -102,7 +100,7 @@ export function EntryScreen() {
 
       <button className="btn primary" onClick={() => void practice()}>Practise this item</button>
       {listing ? (
-        <AddToList noteIds={[note.id]} onDone={(name) => { setListedIn(name); setListing(false) }} />
+        <AddToList lists={lists} noteIds={[note.id]} onDone={(name) => { setListedIn(name); setListing(false); void revalidate() }} />
       ) : (
         <button className="btn" onClick={() => setListing(true)}>Add to list</button>
       )}

@@ -58,9 +58,12 @@ export async function getSettings(): Promise<Settings> {
   return DEFAULT_SETTINGS
 }
 
-export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
-  const current = await getSettings()
-  const next = { ...current, ...patch, id: 'app' as const }
-  await db.settings.put(next)
-  return next
+/** Pass a function when the change depends on the current settings. Read and save happen as one step, so quick taps never undo each other. */
+export async function saveSettings(change: Partial<Settings> | ((current: Settings) => Partial<Settings>)): Promise<Settings> {
+  return db.transaction('rw', db.settings, async () => {
+    const current = await getSettings()
+    const next = { ...current, ...(typeof change === 'function' ? change(current) : change), id: 'app' as const }
+    await db.settings.put(next)
+    return next
+  })
 }

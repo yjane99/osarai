@@ -1,27 +1,24 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLoaderData, useRevalidator } from 'react-router-dom'
 import { NoteForm } from '../components/NoteForm'
 import { ScreenHeader } from '../components/ScreenHeader'
-import { db } from '../lib/db'
+import type { LoaderData, notesLoader } from '../lib/loaders'
 import { matchesQuery } from '../lib/search'
 import { createNote, EMPTY_DRAFT, type NoteDraft } from '../lib/notes'
-import type { Note } from '../types'
 
 export function NotesScreen() {
-  const [notes, setNotes] = useState<Note[] | null>(null)
+  const { notes } = useLoaderData() as LoaderData<typeof notesLoader>
+  const { revalidate } = useRevalidator()
   const [query, setQuery] = useState('')
   const [added, setAdded] = useState(0)
-
-  useEffect(() => {
-    void db.notes.where('deckId').equals('deck_custom').toArray().then(setNotes)
-  }, [added])
 
   async function add(draft: NoteDraft) {
     await createNote(draft)
     setAdded((count) => count + 1)
+    await revalidate()
   }
 
-  const visible = (notes ?? []).filter((note) => matchesQuery(note, query))
+  const visible = notes.filter((note) => matchesQuery(note, query))
 
   return (
     <main className="screen stack">
@@ -37,7 +34,7 @@ export function NotesScreen() {
             <span className="muted">{note.meaning}</span>
           </Link>
         ))}
-        {notes && visible.length === 0 ? <p className="muted">{query.trim() ? 'No matches.' : 'No notes yet.'}</p> : null}
+        {visible.length === 0 ? <p className="muted">{query.trim() ? 'No matches.' : 'No notes yet.'}</p> : null}
       </div>
     </main>
   )

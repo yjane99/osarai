@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { db, getSettings, saveSettings } from '../lib/db'
-import { buildSmartQuiz, buildSrsQueue, forecast, queueCounts, SOURCE_DECKS } from '../lib/queue'
-import { getSession, startSession } from '../lib/session'
-import type { NewSource, SessionState } from '../types'
+import { Link, useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { getSettings, saveSettings } from '../lib/db'
+import type { homeLoader, LoaderData } from '../lib/loaders'
+import { buildSmartQuiz, buildSrsQueue } from '../lib/queue'
+import { startSession } from '../lib/session'
+import type { NewSource } from '../types'
 
 const SOURCES: Array<{ id: NewSource; label: string }> = [
   { id: 'kana', label: 'Kana' },
@@ -12,43 +12,15 @@ const SOURCES: Array<{ id: NewSource; label: string }> = [
 ]
 
 export function HomeScreen() {
+  const { due, fresh, smartCount, week, resume, newFrom, available } = useLoaderData() as LoaderData<typeof homeLoader>
   const navigate = useNavigate()
-  const [due, setDue] = useState(0)
-  const [fresh, setFresh] = useState(0)
-  const [week, setWeek] = useState<Array<{ day: string; count: number }>>([])
-  const [resume, setResume] = useState<SessionState | null>(null)
-  const [smartCount, setSmartCount] = useState<number | null>(null)
-  const [newFrom, setNewFrom] = useState<NewSource[]>([])
-  const [available, setAvailable] = useState<NewSource[] | null>(null)
-
-  useEffect(() => {
-    void (async () => {
-      await refreshCounts()
-      setNewFrom((await getSettings()).newFrom)
-      setWeek(await forecast(7))
-      const session = await getSession()
-      setResume(session && session.index < session.cardIds.length ? session : null)
-      const found: NewSource[] = []
-      for (const { id } of SOURCES) {
-        if (await db.notes.where('deckId').anyOf(SOURCE_DECKS[id]).count()) found.push(id)
-      }
-      setAvailable(found)
-    })()
-  }, [])
-
-  async function refreshCounts() {
-    const settings = await getSettings()
-    const counts = await queueCounts(settings)
-    setDue(counts.due)
-    setFresh(counts.newAvailable)
-    setSmartCount((await buildSmartQuiz(settings)).length)
-  }
+  const { revalidate } = useRevalidator()
 
   async function toggleSource(source: NewSource) {
-    const next = SOURCES.map((item) => item.id).filter((id) => (id === source) !== newFrom.includes(id))
-    setNewFrom(next)
-    await saveSettings({ newFrom: next })
-    await refreshCounts()
+    await saveSettings(({ newFrom: current }) => ({
+      newFrom: SOURCES.map((item) => item.id).filter((id) => (id === source) !== current.includes(id)),
+    }))
+    await revalidate()
   }
 
   async function startReview() {
@@ -85,18 +57,18 @@ export function HomeScreen() {
         <div className="row" role="group" aria-label="New cards from">
           <span className="muted">New from</span>
           {SOURCES.map(({ id, label }) => {
-            const on = newFrom.includes(id) && Boolean(available?.includes(id))
+            const on = newFrom.includes(id) && available.includes(id)
             return (
-              <button key={id} className={`chip ${on ? 'primary' : ''}`} aria-pressed={on} disabled={!available?.includes(id)} onClick={() => void toggleSource(id)}>
+              <button key={id} className={`chip ${on ? 'primary' : ''}`} aria-pressed={on} disabled={!available.includes(id)} onClick={() => void toggleSource(id)}>
                 {label}
               </button>
             )
           })}
         </div>
-        {available && !available.includes('kanji') ? (
+        {!available.includes('kanji') ? (
           <p className="muted">Want kanji and words too? <Link to="/settings">Import the N5 pack</Link>.</p>
         ) : null}
-        {available && newFrom.length === 0 ? <p className="muted">No new cards, reviews only.</p> : null}
+        {newFrom.length === 0 ? <p className="muted">No new cards, reviews only.</p> : null}
         {resume ? (
           <button className="btn primary" onClick={() => navigate('/review')}>
             Resume {resume.title} · {resume.index + 1} / {resume.cardIds.length}
@@ -111,7 +83,7 @@ export function HomeScreen() {
         <h2>Smart quiz</h2>
         <p className="muted">One tap per question. Your weakest items first, plus a few new ones.</p>
         <button className="btn accent" onClick={() => void startSmartQuiz()} disabled={!smartCount}>
-          {smartCount === 0 ? 'Nothing to quiz yet' : smartCount === null ? 'Start quiz' : `Start quiz · ${smartCount}`}
+          {smartCount === 0 ? 'Nothing to quiz yet' : `Start quiz · ${smartCount}`}
         </button>
       </div>
 

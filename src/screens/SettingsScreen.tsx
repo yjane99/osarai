@@ -1,25 +1,20 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLoaderData } from 'react-router-dom'
 import { downloadFile, exportJson, notesToCsv, parseBackup, parseCsv, restoreBackup } from '../lib/backup'
 import { makeCardsForNote } from '../lib/cards'
 import { db, getSettings, saveSettings } from '../lib/db'
 import { isoDay, uid } from '../lib/ids'
+import type { LoaderData, settingsLoader } from '../lib/loaders'
 import { importN5Pack, n5Imported } from '../lib/seed'
 import type { Note, Settings } from '../types'
 
 export function SettingsScreen() {
-  const [settings, setSettings] = useState<Settings | null>(null)
-  const [hasN5, setHasN5] = useState(false)
+  const saved = useLoaderData() as LoaderData<typeof settingsLoader>
+  const [settings, setSettings] = useState(saved.settings)
+  const [hasN5, setHasN5] = useState(saved.hasN5)
   const [message, setMessage] = useState('')
   const [n5Message, setN5Message] = useState('')
   const [importName, setImportName] = useState('')
-
-  useEffect(() => {
-    void (async () => {
-      setSettings(await getSettings())
-      setHasN5(await n5Imported())
-    })()
-  }, [])
 
   async function update(patch: Partial<Settings>) {
     setSettings(await saveSettings(patch))
@@ -103,8 +98,6 @@ export function SettingsScreen() {
     const skipped = rows.length - notes.length
     setMessage(`Imported ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} from CSV.${skipped ? ` Skipped ${skipped} you already have.` : ''}`)
   }
-
-  if (!settings) return <main className="screen">Loading…</main>
 
   const standalone = window.matchMedia('(display-mode: standalone)').matches
 

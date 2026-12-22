@@ -1,12 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { addToList, createList, listChoices } from '../lib/lists'
+import { useState, type FormEvent } from 'react'
+import { addToList, createList } from '../lib/lists'
 import type { StudyList } from '../types'
 
-export function AddToList({ noteIds, onDone }: { noteIds: string[]; onDone: (listName: string) => void }) {
-  const [lists, setLists] = useState<StudyList[]>([])
+export function AddToList({ lists, noteIds, onDone }: { lists: StudyList[]; noteIds: string[]; onDone: (listName: string) => void }) {
   const [name, setName] = useState('')
-
-  useEffect(() => { void listChoices().then(setLists) }, [])
 
   async function add(list: StudyList) {
     await addToList(list, noteIds)

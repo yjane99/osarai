@@ -51,6 +51,18 @@ export function masteryLevel(accuracy: number, reviews: number): 0 | 1 | 2 | 3 {
   return 3
 }
 
+/** Mastery for every practised note, in one pass over the logs. Notes without answers are left out. */
+export function masteryByNote(logs: ReviewLogRecord[]): Record<string, number> {
+  const totals = new Map<string, { reviews: number; correct: number }>()
+  for (const log of logs) {
+    const entry = totals.get(log.noteId) ?? { reviews: 0, correct: 0 }
+    entry.reviews += 1
+    if (log.rating !== Rating.Again) entry.correct += 1
+    totals.set(log.noteId, entry)
+  }
+  return Object.fromEntries([...totals].map(([id, { reviews, correct }]) => [id, masteryLevel(correct / reviews, reviews)]))
+}
+
 const DAY_MS = 86_400_000
 // Leaving a card open should not count as study time.
 const MAX_ANSWER_MS = 60_000

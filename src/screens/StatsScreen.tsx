@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useLoaderData, useNavigate, useRevalidator, useSearchParams } from 'react-router-dom'
 import { MasteryChart } from '../components/MasteryChart'
 import { Ring } from '../components/Ring'
 import { answerFor, promptFor } from '../lib/cards'
 import { db } from '../lib/db'
-import { forecast } from '../lib/queue'
+import type { LoaderData, statsLoader } from '../lib/loaders'
 import { startSession } from '../lib/session'
 import {
   daysAgo, formatTime, heatmap, masteryCounts, masteryHistory, percent, quizHistory, scoreGroups, scoreTone, studyStreak, trickyCards,
   type QuizRecord, type Score,
 } from '../lib/stats'
-import type { CardRecord, Note, ReviewLogRecord } from '../types'
+import type { CardRecord, ReviewLogRecord } from '../types'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -33,40 +33,27 @@ const MASTERY = [
 
 const TRICKY_LIMIT = 20
 
-interface StatsData {
-  logs: ReviewLogRecord[]
-  cards: CardRecord[]
-  notes: Map<string, Note>
-  upcoming: Array<{ day: string; count: number }>
-}
-
-async function loadStats(): Promise<StatsData> {
-  const [logs, cards, notes, upcoming] = await Promise.all([db.reviewLogs.toArray(), db.cards.toArray(), db.notes.toArray(), forecast(7)])
-  return { logs, cards, notes: new Map(notes.map((note) => [note.id, note])), upcoming }
-}
+type StatsData = LoaderData<typeof statsLoader>
 
 export function StatsScreen() {
-  const [data, setData] = useState<StatsData | null>(null)
+  const data = useLoaderData() as StatsData
+  const { revalidate } = useRevalidator()
   // Kept in the address, so Back from a quiz returns to the right tab.
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((item) => item.id === params.get('tab'))?.id ?? 'overview'
 
-  useEffect(() => { void loadStats().then(setData) }, [])
-
   // Misses restart from zero, otherwise the very next one would pause the card again.
   async function resume(card: CardRecord) {
     await db.cards.update(card.id, { suspended: false, leech: false, lapses: 0 })
-    setData(await loadStats())
+    await revalidate()
   }
-
-  if (!data) return <main className="screen"><h1>Stats</h1></main>
 
   return (
     <main className="screen stack">
       <h1>Stats</h1>
       <div className="segmented" role="group" aria-label="Stats sections">
         {TABS.map((item) => (
-          <button key={item.id} aria-pressed={tab === item.id} onClick={() => setParams(item.id === 'overview' ? {} : { tab: item.id }, { replace: true })}>
+          <button key={item.id} aria-pressed={tab === item.id} onClick={() => setParams(item.id === 'overview' ? {} : { tab: item.id }, { replace: true, preventScrollReset: true })}>
             {item.label}
           </button>
         ))}
