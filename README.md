@@ -1,10 +1,8 @@
-# Osarai · お<ruby>復習<rp>(</rp><rt>さら</rt><rp>)</rp></ruby>い
+# <a href="https://osarai.vercel.app"><img align="right" src="docs/open-osarai.png" width="84" height="36" alt="Open Osarai"></a>Osarai · お<ruby>復習<rp>(</rp><rt>さら</rt><rp>)</rp></ruby>い
 
 *Osarai* (おさらい) means going back over what you have learned.
 
 Local-first Japanese spaced repetition PWA. Study kana, kanji, and vocabulary in the browser, then add it to your Home Screen on iPhone or Android.
-
-**[Open Osarai →](https://osarai.vercel.app)**
 
 <table>
   <tr>

@@ -158,6 +158,15 @@ const panelPage = ({ jp, title, tone, crow: withCrow, offline }, shot) => `<!doc
   <div class="screen"><span class="clock">9:41</span><span class="island"></span><span class="signs">${offline ? plane : wifi}${battery}</span><img src="data:image/png;base64,${shot}"></div>
 </div></html>`
 
+/** The app icon in an Open button, for the README heading. One picture, because GitHub removes custom styles.
+    Small enough to fit beside the title on a phone. */
+const OPEN = { width: 84, height: 36 }
+const openPage = `<!doctype html><html lang="en"><style>${fonts}
+  body { margin: 0; }
+  div { box-sizing: border-box; width: ${OPEN.width}px; height: ${OPEN.height}px; padding: 0 11px 0 4px; display: flex; align-items: center; justify-content: space-between; border-radius: 12px; background: #ece2d0; color: #1c2b28; font: 700 15px/1 "Zen Maru Gothic Latin", sans-serif; }
+  img { width: 28px; height: 28px; }
+</style><div><img src="data:image/png;base64,${readFileSync(join(root, 'public/icon-192.png'), 'base64')}"><span>Open</span></div></html>`
+
 mkdirSync(out, { recursive: true })
 const temp = mkdtempSync(join(tmpdir(), 'osarai-screenshots-'))
 // Its own cache folder, so a dev server that is already running is left alone.
@@ -247,6 +256,10 @@ try {
     writeFileSync(join(out, `${panel.file}.png`), Buffer.from(picture, 'base64'))
     console.log(`docs/screenshots/${panel.file}.png`)
   }
+
+  await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
+  writeFileSync(join(root, 'docs/open-osarai.png'), Buffer.from(await draw(openPage, OPEN.width, OPEN.height, 3), 'base64'))
+  console.log('docs/open-osarai.png')
   socket.close()
 } finally {
   const closed = new Promise((resolve) => chrome.once('close', resolve))
