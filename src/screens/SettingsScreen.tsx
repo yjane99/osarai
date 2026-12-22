@@ -198,31 +198,37 @@ export function SettingsScreen() {
         {message ? <div className="banner enter" role="status">{message}</div> : null}
       </div>
 
-      <div className="card stack">
-        <h2>{device === 'other' ? 'Install on your phone' : `Install on ${DEVICE_NAME[device]}`}</h2>
-        {standalone ? <p>This is running as an installed app.</p> : null}
-        {!standalone && device !== 'android' ? (
-          <>
-            {device === 'other' ? <h3>iPhone</h3> : null}
-            <ol>
-              <li>Open this site in Safari.</li>
-              <li>Tap Share, then Add to Home Screen.</li>
-              <li>Keep Open as Web App on, then tap Add.</li>
-              <li>Study from that icon so progress stays in one place.</li>
-            </ol>
-          </>
-        ) : null}
-        {!standalone && device !== 'iphone' ? (
-          <>
-            {device === 'other' ? <h3>Android</h3> : null}
-            <ol>
-              <li>Open this site in Chrome.</li>
-              <li>Tap the ⋮ menu, then Add to Home screen or Install app.</li>
-              <li>Tap Install.</li>
-            </ol>
-          </>
-        ) : null}
-      </div>
+      {standalone ? null : (
+        <details className="card fold">
+          <summary>
+            <h2>{device === 'other' ? 'Install on your phone' : `Install on ${DEVICE_NAME[device]}`}</h2>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <div className="stack">
+            {device === 'android' ? null : (
+              <>
+                {device === 'other' ? <h3>iPhone</h3> : null}
+                <ol>
+                  <li>Open this site in Safari.</li>
+                  <li>Tap Share, then Add to Home Screen.</li>
+                  <li>Keep Open as Web App on, then tap Add.</li>
+                  <li>Study from that icon so progress stays in one place.</li>
+                </ol>
+              </>
+            )}
+            {device === 'iphone' ? null : (
+              <>
+                {device === 'other' ? <h3>Android</h3> : null}
+                <ol>
+                  <li>Open this site in Chrome.</li>
+                  <li>Tap the ⋮ menu, then Add to Home screen or Install app.</li>
+                  <li>Tap Install.</li>
+                </ol>
+              </>
+            )}
+          </div>
+        </details>
+      )}
 
       <div className="card stack about">
         <span className="seal" lang="ja" aria-hidden="true">お</span>
