@@ -173,7 +173,7 @@ const headerPage = ({ text, soft }) => `<!doctype html><html lang="en"><style>${
   rt { font-size: 10px; font-weight: 500; }
   h1 + p { font-size: 17px; font-weight: 500; line-height: 22px; color: ${soft}; }
   .get { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 500; line-height: 13px; color: ${soft}; }
-  b { padding: 0 24px; border-radius: 17px; background: #c23b22; color: #fffaf2; font-size: 17px; font-weight: 700; line-height: 34px; }
+  b { padding: 0 24px; border-radius: 17px; background: #007aff; color: white; font-size: 17px; font-weight: 700; line-height: 34px; }
 </style><img src="data:image/png;base64,${icon}"><div>
   <section><h1>Osarai<span lang="ja">お<ruby>復習<rt>さら</rt></ruby>い</span></h1><p>A little Japanese, every day</p></section>
   <p class="get"><b>Open</b><span>No In-App<br>Purchases</span></p>
