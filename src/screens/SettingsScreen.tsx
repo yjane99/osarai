@@ -249,7 +249,7 @@ export function SettingsScreen() {
         <p className="muted">Free, with no ads or accounts. Your progress stays on your device.</p>
         <a className="btn" href="https://github.com/yjane99/osarai" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
         <Link className="btn" to="/sources">Sources and licenses</Link>
-        <small className="muted">Version {__APP_VERSION__}</small>
+        <small className="muted">© 2026 Yash Jane · Version {__APP_VERSION__}</small>
       </div>
     </main>
   )
