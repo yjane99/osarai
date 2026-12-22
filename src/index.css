@@ -20,6 +20,13 @@
   src: url("@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2026;
 }
+@font-face {
+  font-family: "Zen Maru Gothic Latin";
+  font-weight: 900;
+  font-display: swap;
+  src: url("@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-900-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D, U+2026;
+}
 
 :root {
   --bg: #f6f1e7;
@@ -139,6 +146,14 @@ a { color: inherit; }
 
 h1, h2, h3 { margin: 0; font-weight: 700; }
 h1 { font-size: 1.7rem; }
+.page-title { display: flex; align-items: baseline; gap: 10px; }
+.page-title span { font-family: var(--jp); font-size: 1.05rem; font-weight: 500; line-height: 1; color: var(--muted); }
+.page-title rt { font-size: 0.6em; }
+/* The app's own name is a little bigger and bolder than the other titles. */
+.page-title.brand { font-size: 2.1rem; font-weight: 900; }
+.page-title.brand span { font-size: 1.2rem; font-weight: 700; }
+.page-title.brand rt { font-weight: 500; }
+.page-title + p { margin: 4px 0 0; }
 .muted { color: var(--muted); }
 .jp { font-family: var(--jp); }
 
@@ -179,6 +194,8 @@ h1 { font-size: 1.7rem; }
   padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
   background: var(--bg);
   border-top: 1px solid var(--line);
+  /* Browsers can draw a sticky bar a pixel or two high; this keeps the page from showing under it. */
+  box-shadow: 0 8px 0 var(--bg);
 }
 
 .nav a {

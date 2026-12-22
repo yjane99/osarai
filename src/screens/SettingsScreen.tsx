@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLoaderData } from 'react-router-dom'
+import { PageTitle } from '../components/PageTitle'
 import { downloadFile, exportJson, notesToCsv, parseBackup, parseCsv, restoreBackup } from '../lib/backup'
 import { makeCardsForNote } from '../lib/cards'
 import { db, getSettings, saveSettings } from '../lib/db'
@@ -103,7 +104,7 @@ export function SettingsScreen() {
 
   return (
     <main className="screen stack">
-      <h1>Settings</h1>
+      <PageTitle name="Settings" />
 
       <div className="card stack">
         <Toggle label="Show romaji" checked={settings.showRomaji} onChange={(checked) => void update({ showRomaji: checked })} />

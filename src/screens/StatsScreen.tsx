@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useLoaderData, useNavigate, useRevalidator, useSearchParams } from 'react-router-dom'
 import { MasteryChart } from '../components/MasteryChart'
+import { PageTitle } from '../components/PageTitle'
 import { Ring } from '../components/Ring'
 import { answerFor, promptFor } from '../lib/cards'
 import { db } from '../lib/db'
@@ -50,7 +51,7 @@ export function StatsScreen() {
 
   return (
     <main className="screen stack">
-      <h1>Stats</h1>
+      <PageTitle name="Stats" />
       <div className="segmented" role="group" aria-label="Stats sections">
         {TABS.map((item) => (
           <button key={item.id} aria-pressed={tab === item.id} onClick={() => setParams(item.id === 'overview' ? {} : { tab: item.id }, { replace: true, preventScrollReset: true })}>

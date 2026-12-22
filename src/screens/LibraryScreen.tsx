@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
+import { PageTitle } from '../components/PageTitle'
 import { HIRAGANA_ROWS, katakanaOf } from '../lib/kana'
 import type { libraryLoader, LoaderData } from '../lib/loaders'
 import { cardsForNotes } from '../lib/queue'
@@ -87,7 +88,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   return (
     <main className="screen stack">
       <div className="topbar">
-        <h1>Library</h1>
+        <PageTitle name="Library" />
         <button className="btn" onClick={() => { setSelecting((value) => !value); setSelected([]); setListing(false); setListedIn('') }}>
           {selecting ? 'Done' : 'Select'}
         </button>

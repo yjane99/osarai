@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { SessionSummary } from '../lib/session'
+import { PageTitle } from './PageTitle'
 
 /** The score after the last question, or a pointer to Home when nothing has been answered. */
 export function SessionResults({
@@ -16,8 +17,8 @@ export function SessionResults({
   if (!summary || summary.total === 0) {
     return (
       <main className="screen stack stagger">
-        <h1>No review in progress</h1>
-        <p className="muted">Start one from Home, or pick items in the Library.</p>
+        <PageTitle name="Review" />
+        <p className="muted">No review in progress. Start one from Home, or pick items in the Library.</p>
         <Link className="btn primary" to="/">Back home</Link>
       </main>
     )
@@ -28,8 +29,8 @@ export function SessionResults({
     <main className="screen stack stagger">
       <div className="topbar">
         <div>
-          <h1>Session complete</h1>
-          <p className="muted">{title}</p>
+          <PageTitle name="Review" />
+          <p className="muted">Session complete · {title}</p>
         </div>
         <button className="btn ghost" onClick={() => void onUndo()}>Undo</button>
       </div>

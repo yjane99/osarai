@@ -1,4 +1,5 @@
 import { Link, useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { PageTitle } from '../components/PageTitle'
 import { getSettings, saveSettings } from '../lib/db'
 import type { homeLoader, LoaderData } from '../lib/loaders'
 import { buildSmartQuiz, buildSrsQueue } from '../lib/queue'
@@ -40,8 +41,8 @@ export function HomeScreen() {
     <main className="screen stack">
       <div className="topbar">
         <div>
-          <h1>Osarai</h1>
-          <p className="muted">Japanese review, stored on this device.</p>
+          <PageTitle name="Osarai" />
+          <p className="muted">A little Japanese, every day.</p>
         </div>
       </div>
 
