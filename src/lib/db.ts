@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   leechThreshold: 8,
   heavyDueThreshold: 40,
   quizMode: 'flip',
+  haptics: true,
 }
 
 export async function getSettings(): Promise<Settings> {

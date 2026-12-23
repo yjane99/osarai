@@ -93,6 +93,7 @@ export interface Settings {
   leechThreshold: number
   heavyDueThreshold: number
   quizMode: 'flip' | 'choice' | 'type'
+  haptics: boolean
 }
 
 export interface SessionState {

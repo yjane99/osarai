@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { answerFor } from '../lib/cards'
+import { buzzAnswer } from '../lib/haptics'
 import type { ReviewQuestion } from '../lib/loaders'
 import { speakJapanese, useJapaneseVoice } from '../lib/speech'
 import { useKeydown } from '../lib/useKeydown'
@@ -49,6 +50,7 @@ export function TapQuiz({
     if (saving.current) return
     const right = option === answer
     setPicked(option)
+    buzzAnswer(right)
     saving.current = onAnswer(right, Date.now() - startedAt)
     if (!right) return
     // Safe if you leave during the pause: moving on only reads the page's data again.
