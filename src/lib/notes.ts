@@ -50,24 +50,42 @@ export async function deleteNote(id: string): Promise<void> {
   })
 }
 
-/** Adds words from a file, all or none. Skips the ones already here. */
-export async function addWords(words: Word[]): Promise<{ added: number; skipped: number }> {
+/** Adds words from a file, all or none. A word you already have only gets the details it was missing. */
+export async function addWords(words: Word[]): Promise<{ added: number; completed: number; skipped: number }> {
   const keyOf = (word: Pick<Note, 'expression' | 'reading' | 'meaning'>) => JSON.stringify([word.expression, word.reading, word.meaning])
   return db.transaction('rw', db.decks, db.notes, db.cards, async () => {
     const deck = await db.decks.get('deck_custom')
     if (!deck) throw new Error('Missing deck deck_custom')
-    const seen = new Set((await db.notes.toArray()).map(keyOf))
-    const notes: Note[] = []
+    const known = new Map((await db.notes.toArray()).map((note) => [keyOf(note), note]))
+    const added: Note[] = []
+    const completed = new Set<Note>()
     for (const word of words) {
       const key = keyOf(word)
-      if (seen.has(key)) continue
-      seen.add(key)
-      notes.push({ ...word, id: uid('note'), deckId: deck.id, kind: 'custom', romaji: '', exampleFurigana: '', exampleEn: '', source: 'file', jlpt: '' })
+      const old = known.get(key)
+      if (!old) {
+        const note: Note = { ...word, id: uid('note'), deckId: deck.id, kind: 'custom', romaji: '', source: 'file', jlpt: '' }
+        known.set(key, note)
+        added.push(note)
+      } else if (old.kind === 'custom' && fillGaps(old, word) && !added.includes(old)) {
+        completed.add(old)
+      }
     }
-    await db.notes.bulkPut(notes)
-    await db.cards.bulkPut(notes.flatMap((note) => makeCardsForNote(note, deck)))
-    return { added: notes.length, skipped: words.length - notes.length }
+    await db.notes.bulkPut([...added, ...completed])
+    await db.cards.bulkPut(added.flatMap((note) => makeCardsForNote(note, deck)))
+    return { added: added.length, completed: completed.size, skipped: words.length - added.length - completed.size }
   })
+}
+
+/** Never replaces what is there, and only adds a translation or furigana to the sentence it belongs to. */
+function fillGaps(note: Note, word: Word): boolean {
+  const before = JSON.stringify(note)
+  note.example ||= word.example
+  if (note.example === word.example) {
+    note.exampleFurigana ||= word.exampleFurigana
+    note.exampleEn ||= word.exampleEn
+  }
+  if (note.tags.length === 0) note.tags = word.tags
+  return JSON.stringify(note) !== before
 }
 
 /**

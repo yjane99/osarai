@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { addWords } from '../lib/notes'
 import { hasJapanese, readWordFile, toWords, type WordColumns, type WordField, type WordTable } from '../lib/wordFile'
 
@@ -7,6 +7,7 @@ const FIELDS: Array<{ id: WordField; label: string; optional?: boolean }> = [
   { id: 'reading', label: 'Reading', optional: true },
   { id: 'meaning', label: 'Meaning' },
   { id: 'example', label: 'Example', optional: true },
+  { id: 'exampleEn', label: 'Example in English', optional: true },
 ]
 const PREVIEW = 5
 
@@ -78,7 +79,10 @@ function Preview({ name, table, onCancel, onDone }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const words = toWords(table, columns)
+  const words = useMemo(() => toWords(table, columns), [table, columns])
+  const count = (field: WordField) => words.filter((word) => word[field]).length.toLocaleString()
+  const used = Object.values(columns).flatMap((column) => [column, table.furigana[column]])
+  const unused = table.choices.filter((choice) => !used.includes(choice.column))
   const incomplete = table.rows.length - words.length
   const oddWords = words.length > 0 && words.filter((word) => hasJapanese(word.expression)).length < words.length / 2
 
@@ -86,8 +90,12 @@ function Preview({ name, table, onCancel, onDone }: {
     setSaving(true)
     setError('')
     try {
-      const { added, skipped } = await addWords(words)
-      await onDone(`Added ${countWords(added)}.${skipped ? ` Skipped ${skipped.toLocaleString()} you already have.` : ''}`)
+      const { added, completed, skipped } = await addWords(words)
+      await onDone([
+        `Added ${countWords(added)}.`,
+        completed ? `Filled in missing details for ${completed.toLocaleString()} you already have.` : '',
+        skipped ? `Skipped ${skipped.toLocaleString()} you already have.` : '',
+      ].filter(Boolean).join(' '))
     } catch {
       setSaving(false)
       setError('The words couldn’t be saved, so none were added. Please try again.')
@@ -120,6 +128,12 @@ function Preview({ name, table, onCancel, onDone }: {
           ))}
         </div>
       ) : <p className="muted">Choose which column has the word and which has its meaning.</p>}
+      {words.length > 0 ? (
+        <small className="muted">
+          Readings: {count('reading')} · Examples: {count('example')} · In English: {count('exampleEn')}
+          {unused.length > 0 ? <><br />Not used: {unused.map((choice) => shorten(choice.name || choice.sample)).join(' · ')}</> : null}
+        </small>
+      ) : null}
       {oddWords ? <div className="banner">Most of these words aren’t Japanese. Check the Word column.</div> : null}
       {words.length > 0 && incomplete > 0 ? <small className="muted">{incomplete.toLocaleString()} {incomplete === 1 ? 'row has' : 'rows have'} no word or meaning and will be left out.</small> : null}
       <button className="btn primary" disabled={saving || words.length === 0} onClick={() => void add()}>{saving ? 'Adding…' : `Add ${countWords(words.length)}`}</button>

@@ -47,7 +47,9 @@ function Entry({ note, logs, settings, lists }: LoaderData<typeof entryLoader> &
   }
 
   async function saveEdit(draft: NoteDraft) {
-    await saveNote({ ...note, ...draft })
+    // Furigana and the translation belong to the old sentence.
+    const sentence = draft.example === note.example ? {} : { exampleFurigana: '', exampleEn: '' }
+    await saveNote({ ...note, ...draft, ...sentence })
     await revalidate()
     setEditing(false)
   }
