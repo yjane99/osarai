@@ -28,8 +28,17 @@ export interface Backup {
 const isDate = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value))
 const isText = (value: unknown) => typeof value === 'string' && value !== ''
 
+/** Reads a chosen file. Looks at how it starts first, so a wrong file is turned away without reading all of it. */
+export async function readBackup(file: File): Promise<Backup> {
+  const start = await file.slice(0, 64).text()
+  if (!start.trimStart().startsWith('{')) {
+    throw new Error('This isn’t an Osarai backup, so nothing was changed. To add words from a file, go to My notes.')
+  }
+  return parseBackup(await file.text())
+}
+
 /** Checks a whole backup before anything is touched. Throws an error the user can read. */
-export function parseBackup(text: string): Backup {
+function parseBackup(text: string): Backup {
   let data: Record<string, unknown>
   try {
     data = JSON.parse(text)
@@ -74,68 +83,6 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     await db.lists.bulkPut(backup.lists)
     await db.settings.bulkPut(backup.settings)
   })
-}
-
-export function notesToCsv(notes: Note[]): string {
-  const header = 'expression,reading,meaning,sentence,tags'
-  const rows = notes.map((note) =>
-    [note.expression, note.reading, note.meaning, note.example, note.tags.join('|')]
-      .map(csvEscape)
-      .join(','),
-  )
-  return [header, ...rows].join('\n')
-}
-
-function csvEscape(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replaceAll('"', '""')}"`
-  return value
-}
-
-export function parseCsv(text: string): Array<{ expression: string; reading: string; meaning: string; sentence: string; tags: string[] }> {
-  const rows = splitCsv(text.replace(/^\uFEFF/, ''))
-  const start = rows[0]?.[0]?.trim().toLowerCase() === 'expression' ? 1 : 0
-  return rows.slice(start).map((cols) => ({
-    expression: (cols[0] ?? '').trim(),
-    reading: (cols[1] ?? '').trim(),
-    meaning: (cols[2] ?? '').trim(),
-    sentence: (cols[3] ?? '').trim(),
-    tags: (cols[4] ?? '').split('|').map((tag) => tag.trim()).filter(Boolean),
-  })).filter((row) => row.expression && row.meaning)
-}
-
-/** Reads the whole text at once, because a quoted field can contain line breaks. */
-function splitCsv(text: string): string[][] {
-  const rows: string[][] = []
-  let row: string[] = []
-  let current = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i]
-    if (quoted) {
-      if (char === '"' && text[i + 1] === '"') {
-        current += '"'
-        i += 1
-      } else if (char === '"') {
-        quoted = false
-      } else {
-        current += char
-      }
-    } else if (char === '"') {
-      quoted = true
-    } else if (char === ',') {
-      row.push(current)
-      current = ''
-    } else if (char === '\n' || char === '\r') {
-      if (char === '\r' && text[i + 1] === '\n') i += 1
-      rows.push([...row, current])
-      row = []
-      current = ''
-    } else {
-      current += char
-    }
-  }
-  rows.push([...row, current])
-  return rows
 }
 
 export function downloadFile(filename: string, content: string, type: string) {

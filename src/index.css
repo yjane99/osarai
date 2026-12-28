@@ -520,6 +520,13 @@ select.field {
   width: 100%;
 }
 
+.show-more { width: 100%; margin-top: 12px; }
+.file-name { overflow-wrap: anywhere; }
+.column-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.column-picks label { display: grid; gap: 4px; min-width: 0; }
+.column-picks .field { text-overflow: ellipsis; }
+.damaged-list { max-height: 180px; margin-top: 8px; overflow: auto; font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+
 .banner {
   background: #efe6d8;
   border-radius: 14px;

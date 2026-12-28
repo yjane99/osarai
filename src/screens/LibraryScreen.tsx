@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
 import { PageTitle } from '../components/PageTitle'
+import { ShowMore } from '../components/ShowMore'
 import { HIRAGANA_ROWS, katakanaOf } from '../lib/kana'
 import type { libraryLoader, LoaderData } from '../lib/loaders'
 import { cardsForNotes } from '../lib/queue'
@@ -22,7 +23,11 @@ interface View {
   tab: Tab
   level: string | null
   query: string
+  /** How many words are drawn. Thousands at once would freeze a phone. */
+  shown: number
 }
+
+const PAGE = 100
 
 // Kept while the app is open. Each visit has its own entry, so Back finds the page as you left it,
 // and a new visit starts on the last tab with the filters cleared.
@@ -38,15 +43,16 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   const { notes, settings, lists, mastery } = useLoaderData() as LoaderData<typeof libraryLoader>
   const navigate = useNavigate()
   const { revalidate } = useRevalidator()
-  const [view, setView] = useState<View>(() => views.get(visit) ?? { tab: lastTab, level: null, query: '' })
+  const [view, setView] = useState<View>(() => views.get(visit) ?? { tab: lastTab, level: null, query: '', shown: PAGE })
   const [selecting, setSelecting] = useState(startSelecting)
   const [listing, setListing] = useState(false)
   const [listedIn, setListedIn] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const { tab, level, query } = view
+  const { tab, level, query, shown } = view
 
   function change(patch: Partial<View>) {
-    const next = { ...view, ...patch }
+    // A new tab, level or search starts from the top again.
+    const next = { ...view, shown: PAGE, ...patch }
     setView(next)
     views.set(visit, next)
     lastTab = next.tab
@@ -169,7 +175,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </div>
       ) : (
         <div className="card">
-          {visible.map((note) => (
+          {visible.slice(0, shown).map((note) => (
             <div className="note-row" key={note.id}>
               {selecting ? (
                 <button className="btn ghost" onClick={() => toggle(note.id)}>{selected.includes(note.id) ? 'Selected' : 'Select'}</button>
@@ -180,7 +186,8 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
               </Link>
             </div>
           ))}
-          {tab === 'vocab' && visible.length === 0 ? <p className="muted">Import N5 vocabulary from Settings, or add your own notes.</p> : null}
+          {visible.length > shown ? <ShowMore left={visible.length - shown} onClick={() => change({ shown: shown + PAGE })} /> : null}
+          {tab === 'vocab' && visible.length === 0 ? <p className="muted">Add the N5 words in Settings, or your own in My notes.</p> : null}
         </div>
       )}
     </main>
