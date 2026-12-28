@@ -2,7 +2,8 @@ import type { LoaderFunctionArgs } from 'react-router-dom'
 import type { NewSource, Note } from '../types'
 import { db, getSettings } from './db'
 import { listChoices } from './lists'
-import { buildSmartQuiz, forecast, queueCounts, SOURCE_DECKS } from './queue'
+import { OWN_DECK_ID } from './notes'
+import { buildSmartQuiz, forecast, queueCounts, sourceOf } from './queue'
 import { n5Imported } from './seed'
 import { choiceOptions, currentCard, getSession, sessionSummary } from './session'
 import { masteryByNote, quizHistory } from './stats'
@@ -13,15 +14,12 @@ export type LoaderData<T extends (...args: never[]) => Promise<unknown>> = Await
 
 export async function homeLoader() {
   const settings = await getSettings()
-  const [counts, quiz, week, session, noteCounts] = await Promise.all([
+  const [counts, quiz, week, session, deckIds] = await Promise.all([
     queueCounts(settings),
     buildSmartQuiz(settings),
     forecast(7),
     getSession(),
-    Promise.all((Object.keys(SOURCE_DECKS) as NewSource[]).map(async (source) => ({
-      source,
-      count: await db.notes.where('deckId').anyOf(SOURCE_DECKS[source]).count(),
-    }))),
+    db.notes.orderBy('deckId').uniqueKeys(),
   ])
   return {
     due: counts.due,
@@ -30,7 +28,7 @@ export async function homeLoader() {
     week,
     resume: session && session.index < session.cardIds.length ? session : null,
     newFrom: settings.newFrom,
-    available: noteCounts.filter((item) => item.count > 0).map((item) => item.source),
+    available: [...new Set<NewSource>(deckIds.map((id) => sourceOf(String(id))))],
   }
 }
 
@@ -53,9 +51,10 @@ export async function reviewLoader() {
   if (!session || !current) return { session, summary: session ? await sessionSummary(session) : null, question: null, settings }
 
   const { card, note, index } = current
-  // Own notes borrow choices from the N5 words.
-  const decks = card.deckId === 'deck_custom' ? [card.deckId, 'deck_vocab'] : [card.deckId]
-  const pool = await db.notes.where('deckId').anyOf(decks).toArray()
+  // Your own words borrow choices from every other word, because a deck can be tiny.
+  const pool = note.kind === 'custom'
+    ? await db.notes.where('kind').anyOf('custom', 'vocab').toArray()
+    : await db.notes.where('deckId').equals(card.deckId).toArray()
   const question = { card, note, index, total: session.cardIds.length, options: choiceOptions(note, card.cardType, pool) }
   return { session, summary: null, question, settings }
 }
@@ -63,7 +62,14 @@ export async function reviewLoader() {
 export type ReviewQuestion = NonNullable<LoaderData<typeof reviewLoader>['question']>
 
 export async function notesLoader() {
-  return { notes: await db.notes.where('deckId').equals('deck_custom').toArray() }
+  const [notes, decks, settings] = await Promise.all([
+    db.notes.where('kind').equals('custom').toArray(),
+    db.decks.where('kind').equals('custom').toArray(),
+    getSettings(),
+  ])
+  // Ids sort by age, except your own words, which always come first.
+  const own = decks.filter((deck) => deck.id === OWN_DECK_ID)
+  return { notes, decks: [...own, ...decks.filter((deck) => deck.id !== OWN_DECK_ID)], wordsOff: !settings.newFrom.includes('words') }
 }
 
 export async function listsLoader() {

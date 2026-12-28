@@ -1,8 +1,11 @@
-import type { CardType, Note } from '../types'
+import type { CardType, Deck, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db } from './db'
-import { uid } from './ids'
+import { idsInOrder, uid } from './ids'
 import { hasJapanese, isBroken, type Word } from './wordFile'
+
+/** The deck for words you add yourself. Every other custom deck came from a file. */
+export const OWN_DECK_ID = 'deck_custom'
 
 export type NoteDraft = Pick<Note, 'expression' | 'reading' | 'meaning' | 'example' | 'jlpt'>
 
@@ -11,7 +14,7 @@ export const EMPTY_DRAFT: NoteDraft = { expression: '', reading: '', meaning: ''
 export async function createNote(draft: NoteDraft): Promise<Note> {
   return saveNote({
     id: uid('note'),
-    deckId: 'deck_custom',
+    deckId: OWN_DECK_ID,
     kind: 'custom',
     romaji: '',
     exampleFurigana: '',
@@ -50,12 +53,19 @@ export async function deleteNote(id: string): Promise<void> {
   })
 }
 
-/** Adds words from a file, all or none. A word you already have only gets the details it was missing. */
-export async function addWords(words: Word[]): Promise<{ added: number; completed: number; skipped: number }> {
+/**
+ * Adds words from a file to the deck with this name, all or none. Makes the deck if it is new.
+ * A word you already have stays where it is, and only gets the details it was missing.
+ */
+export async function addWords(words: Word[], deckName: string): Promise<{ deck: Deck | null; added: number; completed: number; skipped: number }> {
   const keyOf = (word: Pick<Note, 'expression' | 'reading' | 'meaning'>) => JSON.stringify([word.expression, word.reading, word.meaning])
   return db.transaction('rw', db.decks, db.notes, db.cards, async () => {
-    const deck = await db.decks.get('deck_custom')
-    if (!deck) throw new Error('Missing deck deck_custom')
+    const own = await db.decks.get(OWN_DECK_ID)
+    if (!own) throw new Error(`Missing deck ${OWN_DECK_ID}`)
+    const name = deckName.trim() || own.name
+    const existing = (await db.decks.where('kind').equals('custom').toArray()).find((item) => item.name.toLowerCase() === name.toLowerCase())
+    const deck: Deck = existing ?? { ...own, id: idsInOrder('deck', 1)[0], name, paused: false }
+    const ids = idsInOrder('note', words.length)
     const known = new Map((await db.notes.toArray()).map((note) => [keyOf(note), note]))
     const added: Note[] = []
     const completed = new Set<Note>()
@@ -63,16 +73,18 @@ export async function addWords(words: Word[]): Promise<{ added: number; complete
       const key = keyOf(word)
       const old = known.get(key)
       if (!old) {
-        const note: Note = { ...word, id: uid('note'), deckId: deck.id, kind: 'custom', romaji: '', source: 'file', jlpt: '' }
+        const note: Note = { ...word, id: ids[added.length], deckId: deck.id, kind: 'custom', romaji: '', source: 'file', jlpt: '' }
         known.set(key, note)
         added.push(note)
       } else if (old.kind === 'custom' && fillGaps(old, word) && !added.includes(old)) {
         completed.add(old)
       }
     }
+    // A file with nothing new shouldn't leave an empty deck behind.
+    if (!existing && added.length > 0) await db.decks.add(deck)
     await db.notes.bulkPut([...added, ...completed])
     await db.cards.bulkPut(added.flatMap((note) => makeCardsForNote(note, deck)))
-    return { added: added.length, completed: completed.size, skipped: words.length - added.length - completed.size }
+    return { deck: existing || added.length > 0 ? deck : null, added: added.length, completed: completed.size, skipped: words.length - added.length - completed.size }
   })
 }
 
@@ -112,5 +124,18 @@ export async function deleteNotes(ids: string[]): Promise<void> {
     })
     const undo = await db.undo.get('last')
     if (undo && gone.has(undo.card.noteId)) await db.undo.delete('last')
+  })
+}
+
+export async function updateDeck(id: string, change: Pick<Partial<Deck>, 'name' | 'paused'>): Promise<void> {
+  await db.decks.update(id, change)
+}
+
+/** Removes a deck from a file, with its words. Review logs stay, so streaks and totals do not change. */
+export async function deleteDeck(id: string): Promise<void> {
+  if (id === OWN_DECK_ID) return
+  await db.transaction('rw', db.decks, db.notes, db.cards, db.lists, db.undo, async () => {
+    await deleteNotes(await db.notes.where('deckId').equals(id).primaryKeys())
+    await db.decks.delete(id)
   })
 }

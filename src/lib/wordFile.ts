@@ -14,6 +14,8 @@ export interface WordTable {
   /** The columns worth offering, with the first value of each as a hint. */
   choices: Array<{ column: number; name: string; sample: string }>
   tagsColumn: number
+  /** The deck's name in Anki, when the file says. */
+  deckName: string
   /** Columns that repeat another one with furigana added: { 食べる column: 食[た]べる column }. */
   furigana: Record<number, number>
   /** A first guess, for the user to check. */
@@ -104,7 +106,15 @@ export function parseWordTable(text: string): WordTable {
 
   if (choices.length < 2) throw new Error('No words found. The file needs at least a Japanese word and its meaning, in separate columns.')
   const furigana = findFurigana(rows, choices)
-  return { rows, choices, tagsColumn, furigana, guess: guessColumns(rows, choices, furigana) }
+  const deckName = sharedDeckName(rows.map((row) => row[numbered('deck column')] ?? ''))
+  return { rows, choices, tagsColumn, deckName, furigana, guess: guessColumns(rows, choices, furigana) }
+}
+
+/** Anki writes a deck inside another as "Japanese::Verbs". Gives the name of the smallest deck that holds every word. */
+function sharedDeckName(names: string[]): string {
+  const paths = [...new Set(names.filter(Boolean))].map((name) => name.split('::'))
+  const shared = paths[0]?.filter((_, i) => paths.every((path) => path.slice(0, i + 1).join('::') === paths[0].slice(0, i + 1).join('::'))) ?? []
+  return shared.at(-1) ?? ''
 }
 
 /** Every row is checked by itself, because decks have gaps and mistakes. What doesn't fit its field is left empty. */
