@@ -523,7 +523,7 @@ select.field {
 .show-more { width: 100%; margin-top: 12px; }
 .file-name { overflow-wrap: anywhere; }
 /* Room to tap, like the other controls. */
-.stack details > summary { padding: 10px 0; cursor: pointer; }
+.stack details:not(.fold) > summary { padding: 10px 0; cursor: pointer; }
 .column-help { padding-top: 4px; }
 .stack-tight { display: grid; gap: 4px; }
 .deck-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
