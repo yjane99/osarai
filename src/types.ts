@@ -23,8 +23,6 @@ export interface Note {
   reading: string
   romaji: string
   meaning: string
-  /** What other decks with this word say it means. They share this note, so the word is only learned once. */
-  also?: Array<{ deckId: string; meaning: string }>
   example: string
   exampleFurigana: string
   exampleEn: string

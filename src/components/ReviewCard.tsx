@@ -4,7 +4,6 @@ import type { ReviewQuestion } from '../lib/loaders'
 import { formatInterval, previewIntervals, Rating, type Grade } from '../lib/srs'
 import { useKeydown } from '../lib/useKeydown'
 import type { Settings } from '../types'
-import { AlsoMeans } from './AlsoMeans'
 import { FuriganaExample, JapaneseText } from './JapaneseText'
 
 /** One card you rate yourself. Give it a new `key` for each question, so it always starts fresh. */
@@ -119,7 +118,6 @@ export function ReviewCard({
             <JapaneseText note={note} settings={{ ...settings, showFurigana: true }} />
             {note.kind === 'kanji' ? <p className="jp" lang="ja" style={{ textAlign: 'center' }}>{answerFor(note, 'reading')}</p> : null}
             <p style={{ textAlign: 'center' }}>{note.meaning}</p>
-            <AlsoMeans note={note} />
             {note.example ? <FuriganaExample text={settings.showFurigana ? note.exampleFurigana : ''} fallback={note.example} /> : null}
             {note.exampleEn ? <p className="muted" style={{ textAlign: 'center' }}>{note.exampleEn}</p> : null}
           </div>

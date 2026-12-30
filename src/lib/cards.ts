@@ -1,6 +1,5 @@
 import type { CardRecord, CardType, Deck, Note } from '../types'
 import { KANA, kanaByChar } from './kana'
-import { otherMeanings } from './meanings'
 import { mainReading } from './readings'
 import { emptyFsrs } from './srs'
 
@@ -57,7 +56,7 @@ export function isAnswerCorrect(note: Note, cardType: CardType, given: string): 
   let accepted: string[]
   if (cardType === 'recognition') {
     normalize = (value) => normalizeAnswer(value).replace(/^(to|a|an|the) /, '')
-    accepted = [note.meaning, ...otherMeanings(note)].flatMap((meaning) => [meaning, ...meaning.split(/[;,]/)])
+    accepted = [note.meaning, ...note.meaning.split(/[;,]/)]
   } else if (cardType === 'reading') {
     normalize = (value) => toHiragana(normalizeAnswer(value))
     accepted = [note.reading, ...note.reading.split('・'), note.romaji]

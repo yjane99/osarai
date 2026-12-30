@@ -101,13 +101,11 @@ function Preview({ name, table, onCancel, onDone }: {
     setSaving(true)
     setError('')
     try {
-      const { deck, added, explained, completed } = await addWords(words, deckName)
-      const have = words.length - added
+      const { deck, added, completed, skipped } = await addWords(words, deckName)
       await onDone([
         added && deck ? `Added ${countWords(added)} to ${deck.name}.` : 'No new words.',
-        have ? `You already have ${added ? 'the other' : 'all'} ${have.toLocaleString()}.` : '',
-        explained ? `Added this file’s meaning to ${explained.toLocaleString()} of them.` : '',
-        completed ? `Filled in missing details for ${completed.toLocaleString()} of them.` : '',
+        completed ? `Filled in missing details for ${completed.toLocaleString()} you already have.` : '',
+        skipped ? `Skipped ${skipped.toLocaleString()} you already have.` : '',
       ].filter(Boolean).join(' '), deck)
     } catch {
       setSaving(false)

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
-import { AlsoMeans } from '../components/AlsoMeans'
 import { FuriganaExample, JapaneseText } from '../components/JapaneseText'
 import { NoteForm } from '../components/NoteForm'
 import { ScreenHeader } from '../components/ScreenHeader'
@@ -77,7 +76,6 @@ function Entry({ note, logs, settings, lists }: LoaderData<typeof entryLoader> &
       <div className="card stack">
         <JapaneseText note={note} settings={{ ...settings, showFurigana: true }} large />
         <h2 style={{ textAlign: 'center' }}>{note.meaning}</h2>
-        <AlsoMeans note={note} />
         {note.pair ? <p className="muted" style={{ textAlign: 'center' }}>Pair: <span lang="ja">{note.pair}</span></p> : null}
       </div>
 

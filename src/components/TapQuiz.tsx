@@ -2,16 +2,12 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { answerFor } from '../lib/cards'
 import type { ReviewQuestion } from '../lib/loaders'
-import { otherMeanings } from '../lib/meanings'
 import { speakJapanese, useJapaneseVoice } from '../lib/speech'
 import { useKeydown } from '../lib/useKeydown'
 import type { CardRecord, Note, Settings } from '../types'
-import { AlsoMeans } from './AlsoMeans'
 import { JapaneseText } from './JapaneseText'
 
 const NEXT_DELAY_MS = 550
-/** Long enough to read the other meanings, for words that have them. */
-const READ_DELAY_MS = 1800
 
 const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
@@ -56,7 +52,7 @@ export function TapQuiz({
     saving.current = onAnswer(right, Date.now() - startedAt)
     if (!right) return
     // Safe if you leave during the pause: moving on only reads the page's data again.
-    await pause(otherMeanings(note).length > 0 ? READ_DELAY_MS : NEXT_DELAY_MS)
+    await pause(NEXT_DELAY_MS)
     await next()
   }
 
@@ -97,7 +93,6 @@ export function TapQuiz({
         ) : (
           <JapaneseText note={note} settings={settings} hideReading={card.cardType === 'reading'} hideRomaji={card.cardType === 'reading' || note.kind === 'kana'} large />
         )}
-        {answered ? <AlsoMeans note={note} /> : null}
         <p className="muted">{questionLabel(note, card.cardType)}</p>
       </div>
 
