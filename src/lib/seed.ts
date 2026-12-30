@@ -2,6 +2,7 @@ import type { Deck, N5Kanji, N5Vocab, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db, getSettings } from './db'
 import { KANA } from './kana'
+import { wordFinder } from './sameWord'
 
 const KANA_DECK: Deck = {
   id: 'deck_kana',
@@ -83,13 +84,9 @@ export async function ensureBaseData(): Promise<void> {
   }
 }
 
-export async function importN5Pack(): Promise<{ kanji: number; vocab: number }> {
+/** Adds the N5 kanji and words that aren't there yet. Leaves out words you already have in your own notes and decks. */
+export async function addN5Words(): Promise<{ kanji: number; vocab: number; skipped: number }> {
   await ensureBaseData()
-  const existingKanji = await db.notes.where('deckId').equals(KANJI_DECK.id).count()
-  const existingVocab = await db.notes.where('deckId').equals(VOCAB_DECK.id).count()
-  if (existingKanji > 0 || existingVocab > 0) {
-    return { kanji: existingKanji, vocab: existingVocab }
-  }
 
   // Kept out of the main file, because most visits never need it. It is still saved for offline use.
   const [{ default: n5Kanji }, { default: n5Vocab }] = await Promise.all([
@@ -134,18 +131,23 @@ export async function importN5Pack(): Promise<{ kanji: number; vocab: number }> 
     jlpt: item.level,
   }))
 
-  await db.transaction('rw', db.notes, db.cards, async () => {
-    await db.notes.bulkPut([...kanjiNotes, ...vocabNotes])
+  return db.transaction('rw', db.notes, db.cards, async () => {
+    const existing = new Set(await db.notes.where('deckId').anyOf(KANJI_DECK.id, VOCAB_DECK.id).primaryKeys())
+    const findOwn = wordFinder(await db.notes.where('kind').equals('custom').toArray())
+    const kanji = kanjiNotes.filter((note) => !existing.has(note.id))
+    const missing = vocabNotes.filter((note) => !existing.has(note.id))
+    const vocab = missing.filter((note) => !findOwn(note))
+    await db.notes.bulkPut([...kanji, ...vocab])
     await db.cards.bulkPut([
-      ...kanjiNotes.flatMap((note) => makeCardsForNote(note, KANJI_DECK)),
-      ...vocabNotes.flatMap((note) => makeCardsForNote(note, VOCAB_DECK)),
+      ...kanji.flatMap((note) => makeCardsForNote(note, KANJI_DECK)),
+      ...vocab.flatMap((note) => makeCardsForNote(note, VOCAB_DECK)),
     ])
+    return { kanji: kanji.length, vocab: vocab.length, skipped: missing.length - vocab.length }
   })
-
-  return { kanji: kanjiNotes.length, vocab: vocabNotes.length }
 }
 
 export async function n5Imported(): Promise<boolean> {
-  const count = await db.notes.where('deckId').equals(VOCAB_DECK.id).count()
+  // The kanji are always added, even when you already have every word.
+  const count = await db.notes.where('deckId').equals(KANJI_DECK.id).count()
   return count > 0
 }

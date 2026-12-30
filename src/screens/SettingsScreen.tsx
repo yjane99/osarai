@@ -5,7 +5,7 @@ import { downloadFile, exportJson, readBackup, restoreBackup, type Backup } from
 import { db, getSettings, saveSettings } from '../lib/db'
 import { isoDay } from '../lib/ids'
 import type { LoaderData, settingsLoader } from '../lib/loaders'
-import { importN5Pack, n5Imported } from '../lib/seed'
+import { addN5Words, n5Imported } from '../lib/seed'
 import type { Settings } from '../types'
 
 type Device = 'iphone' | 'android' | 'other'
@@ -37,9 +37,9 @@ export function SettingsScreen() {
 
   async function onAddN5() {
     try {
-      const result = await importN5Pack()
+      const result = await addN5Words()
       setHasN5(true)
-      setN5Message(`Added ${result.kanji} kanji and ${result.vocab} words.`)
+      setN5Message(`Added ${result.kanji} kanji and ${result.vocab} words.${result.skipped ? ` You already have the other ${result.skipped}.` : ''}`)
     } catch {
       setN5Message('The N5 kanji and words didn’t load. Check your connection, reopen Osarai and try again.')
     }

@@ -2,6 +2,8 @@ import type { CardType, Deck, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db } from './db'
 import { idsInOrder, uid } from './ids'
+import { wordFinder } from './sameWord'
+import { addN5Words, n5Imported } from './seed'
 import { hasJapanese, isBroken, type Word } from './wordFile'
 
 /** The deck for words you add yourself. Every other custom deck came from a file. */
@@ -66,15 +68,17 @@ export async function addWords(words: Word[], deckName: string): Promise<{ deck:
     const existing = (await db.decks.where('kind').equals('custom').toArray()).find((item) => item.name.toLowerCase() === name.toLowerCase())
     const deck: Deck = existing ?? { ...own, id: idsInOrder('deck', 1)[0], name, paused: false }
     const ids = idsInOrder('note', words.length)
-    const known = new Map((await db.notes.toArray()).map((note) => [keyOf(note), note]))
+    const findOld = wordFinder(await db.notes.toArray())
+    // Within one file only exact repeats are dropped, because a deck can list two meanings of a word on purpose.
+    const fromFile = new Map<string, Note>()
     const added: Note[] = []
     const completed = new Set<Note>()
     for (const word of words) {
       const key = keyOf(word)
-      const old = known.get(key)
+      const old = fromFile.get(key) ?? findOld(word)
       if (!old) {
         const note: Note = { ...word, id: ids[added.length], deckId: deck.id, kind: 'custom', romaji: '', source: 'file', jlpt: '' }
-        known.set(key, note)
+        fromFile.set(key, note)
         added.push(note)
       } else if (old.kind === 'custom' && fillGaps(old, word) && !added.includes(old)) {
         completed.add(old)
@@ -138,4 +142,6 @@ export async function deleteDeck(id: string): Promise<void> {
     await deleteNotes(await db.notes.where('deckId').equals(id).primaryKeys())
     await db.decks.delete(id)
   })
+  // Built-in words that were left out because this deck had them.
+  if (await n5Imported()) await addN5Words().catch(() => undefined)
 }
