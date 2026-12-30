@@ -3,6 +3,7 @@ import { Link, useLoaderData } from 'react-router-dom'
 import { PageTitle } from '../components/PageTitle'
 import { downloadFile, exportJson, readBackup, restoreBackup, type Backup } from '../lib/backup'
 import { db, getSettings, saveSettings } from '../lib/db'
+import { hasHaptics, setHaptics } from '../lib/haptics'
 import { isoDay } from '../lib/ids'
 import type { LoaderData, settingsLoader } from '../lib/loaders'
 import { importN5Pack, n5Imported } from '../lib/seed'
@@ -31,8 +32,13 @@ export function SettingsScreen() {
   const [message, setMessage] = useState('')
   const [n5Message, setN5Message] = useState('')
 
+  function show(next: Settings) {
+    setSettings(next)
+    setHaptics(next.haptics)
+  }
+
   async function update(patch: Partial<Settings>) {
-    setSettings(await saveSettings(patch))
+    show(await saveSettings(patch))
   }
 
   async function onAddN5() {
@@ -69,7 +75,7 @@ export function SettingsScreen() {
       return
     }
     await restoreBackup(backup)
-    setSettings(await getSettings())
+    show(await getSettings())
     setHasN5(await n5Imported())
     setMessage(`Backup restored: ${backup.notes.length} items and ${backup.reviewLogs.length} reviews.`)
   }
@@ -84,6 +90,7 @@ export function SettingsScreen() {
       <div className="card stack">
         <Toggle label="Show romaji" checked={settings.showRomaji} onChange={(checked) => void update({ showRomaji: checked })} />
         <Toggle label="Show furigana" checked={settings.showFurigana} onChange={(checked) => void update({ showFurigana: checked })} />
+        {hasHaptics ? <Toggle label="Haptic touch" hint="A light tick when you tap." checked={settings.haptics} onChange={(checked) => void update({ haptics: checked })} /> : null}
         <Toggle
           label="Space out cards for the same word"
           hint="So one card doesn’t give away the answer to the next."

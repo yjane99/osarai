@@ -61,6 +61,12 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 a, button { -webkit-tap-highlight-color: transparent; }
 
+/* iPhone haptics: an invisible label over each button catches the tap. See lib/haptics.ts. */
+:where([data-ticks]) { position: relative; isolation: isolate; }
+.tap-tick { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tap-tick input { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
+:disabled > .tap-tick { display: none; }
+
 /* Motion: under 300ms, transform and opacity only. Grading and moving between cards stay instant. */
 .btn, .chip, .grade, .glyph, .back-button, .nav-icon {
   transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease;
