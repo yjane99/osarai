@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
+import { Drawer } from '../components/Drawer'
 import { PageTitle } from '../components/PageTitle'
 import { ShowMore } from '../components/ShowMore'
 import { HIRAGANA_ROWS, katakanaOf } from '../lib/kana'
@@ -36,6 +37,11 @@ const PAGE = 100
 const views = new Map<string, View>()
 let lastTab: Tab = 'hiragana'
 
+function remember(visit: string, view: View) {
+  views.set(visit, view)
+  lastTab = view.tab
+}
+
 export function LibraryScreen() {
   const { key, state } = useLocation()
   return <Library key={key} visit={key} startSelecting={Boolean((state as { select?: boolean } | null)?.select)} />
@@ -65,13 +71,13 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   const tab = current.id
   const ownTabs = tabs.slice(BUILT_IN.length)
   const inOwn = !BUILT_IN.includes(tab)
+  const [choosing, setChoosing] = useState(false)
 
   function change(patch: Partial<View>) {
     // A new tab, level or search starts from the top again.
     const next = { ...view, shown: PAGE, ...patch }
     setView(next)
-    views.set(visit, next)
-    lastTab = next.tab
+    remember(visit, next)
   }
 
   const inTab = useMemo(() => notes.filter((note) => isInTab(note, tab)), [notes, tab])
@@ -123,12 +129,23 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
           </button>
         ))}
         {ownTabs.length > 0 ? (
-          <select className={`chip chip-select ${inOwn ? 'primary' : ''}`} aria-label="Your notes" value={inOwn ? tab : ''} onChange={(event) => change({ tab: event.target.value, level: null })}>
-            <option value="" disabled hidden>Your notes</option>
-            {ownTabs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          <button className={`chip chip-more ${inOwn ? 'primary' : ''}`} aria-label="Your notes" aria-haspopup="dialog" aria-expanded={choosing} onClick={() => setChoosing(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
         ) : null}
       </div>
+
+      {choosing ? (
+        <Drawer title="Your notes" onClosed={() => setChoosing(false)}>
+          {ownTabs.map((item) => (
+            <button key={item.id} className="drawer-item" aria-pressed={item.id === tab} onClick={() => change({ tab: item.id, level: null })}>
+              <span>{item.name}</span>
+              <small className="muted">{notes.filter((note) => isInTab(note, item.id)).length.toLocaleString()}</small>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
+            </button>
+          ))}
+        </Drawer>
+      ) : null}
 
       {levels.length > 1 ? (
         <div className="row" role="group" aria-label="JLPT level">
