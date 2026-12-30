@@ -59,7 +59,7 @@ function soundsOf(note: Note): string[] {
 export function matchesQuery(note: Note, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
-  if ([note.expression, note.reading, note.meaning, note.romaji].join(' ').toLowerCase().includes(q)) return true
+  if ([note.expression, note.reading, note.meaning, ...(note.also ?? []).map((item) => item.meaning), note.romaji].join(' ').toLowerCase().includes(q)) return true
   const sound = fold(q)
   return sound !== '' && soundsOf(note).some((value) => value.includes(sound))
 }

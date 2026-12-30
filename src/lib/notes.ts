@@ -2,6 +2,7 @@ import type { CardType, Deck, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db } from './db'
 import { idsInOrder, uid } from './ids'
+import { addMeaning } from './meanings'
 import { wordFinder } from './sameWord'
 import { addN5Words, n5Imported } from './seed'
 import { hasJapanese, isBroken, type Word } from './wordFile'
@@ -57,9 +58,9 @@ export async function deleteNote(id: string): Promise<void> {
 
 /**
  * Adds words from a file to the deck with this name, all or none. Makes the deck if it is new.
- * A word you already have stays where it is, and only gets the details it was missing.
+ * A word you already have stays where it is, and gets the meanings and details it was missing.
  */
-export async function addWords(words: Word[], deckName: string): Promise<{ deck: Deck | null; added: number; completed: number; skipped: number }> {
+export async function addWords(words: Word[], deckName: string): Promise<{ deck: Deck | null; added: number; explained: number; completed: number }> {
   const keyOf = (word: Pick<Note, 'expression' | 'reading' | 'meaning'>) => JSON.stringify([word.expression, word.reading, word.meaning])
   return db.transaction('rw', db.decks, db.notes, db.cards, async () => {
     const own = await db.decks.get(OWN_DECK_ID)
@@ -72,6 +73,8 @@ export async function addWords(words: Word[], deckName: string): Promise<{ deck:
     // Within one file only exact repeats are dropped, because a deck can list two meanings of a word on purpose.
     const fromFile = new Map<string, Note>()
     const added: Note[] = []
+    const known = new Set<Note>()
+    const explained = new Set<Note>()
     const completed = new Set<Note>()
     for (const word of words) {
       const key = keyOf(word)
@@ -80,15 +83,18 @@ export async function addWords(words: Word[], deckName: string): Promise<{ deck:
         const note: Note = { ...word, id: ids[added.length], deckId: deck.id, kind: 'custom', romaji: '', source: 'file', jlpt: '' }
         fromFile.set(key, note)
         added.push(note)
-      } else if (old.kind === 'custom' && fillGaps(old, word) && !added.includes(old)) {
-        completed.add(old)
+      } else if (!fromFile.has(key)) {
+        known.add(old)
+        if (addMeaning(old, deck.id, word.meaning)) explained.add(old)
+        if (old.kind === 'custom' && fillGaps(old, word)) completed.add(old)
       }
     }
-    // A file with nothing new shouldn't leave an empty deck behind.
-    if (!existing && added.length > 0) await db.decks.add(deck)
-    await db.notes.bulkPut([...added, ...completed])
+    // A file with nothing new shouldn't leave an empty deck behind. One with new meanings needs its deck, so they can be deleted again.
+    const keepDeck = Boolean(existing) || added.length > 0 || explained.size > 0
+    if (!existing && keepDeck) await db.decks.add(deck)
+    await db.notes.bulkPut([...added, ...(keepDeck ? known : completed)])
     await db.cards.bulkPut(added.flatMap((note) => makeCardsForNote(note, deck)))
-    return { deck: existing || added.length > 0 ? deck : null, added: added.length, completed: completed.size, skipped: words.length - added.length - completed.size }
+    return { deck: keepDeck ? deck : null, added: added.length, explained: explained.size, completed: completed.size }
   })
 }
 
@@ -135,11 +141,13 @@ export async function updateDeck(id: string, change: Pick<Partial<Deck>, 'name' 
   await db.decks.update(id, change)
 }
 
-/** Removes a deck from a file, with its words. Review logs stay, so streaks and totals do not change. */
+/** Removes a deck from a file, with its words and the meanings it gave to others. Review logs stay, so streaks and totals do not change. */
 export async function deleteDeck(id: string): Promise<void> {
   if (id === OWN_DECK_ID) return
   await db.transaction('rw', db.decks, db.notes, db.cards, db.lists, db.undo, async () => {
     await deleteNotes(await db.notes.where('deckId').equals(id).primaryKeys())
+    const explained = await db.notes.filter((note) => Boolean(note.also?.some((item) => item.deckId === id))).toArray()
+    await db.notes.bulkPut(explained.map((note) => ({ ...note, also: note.also?.filter((item) => item.deckId !== id) })))
     await db.decks.delete(id)
   })
   // Built-in words that were left out because this deck had them.

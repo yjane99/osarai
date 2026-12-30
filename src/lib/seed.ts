@@ -2,6 +2,7 @@ import type { Deck, N5Kanji, N5Vocab, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db, getSettings } from './db'
 import { KANA } from './kana'
+import { addMeaning } from './meanings'
 import { wordFinder } from './sameWord'
 
 const KANA_DECK: Deck = {
@@ -84,7 +85,7 @@ export async function ensureBaseData(): Promise<void> {
   }
 }
 
-/** Adds the N5 kanji and words that aren't there yet. Leaves out words you already have in your own notes and decks. */
+/** Adds the N5 kanji and words that aren't there yet. A word already in your own notes and decks only gets the N5 meaning. */
 export async function addN5Words(): Promise<{ kanji: number; vocab: number; skipped: number }> {
   await ensureBaseData()
 
@@ -136,8 +137,18 @@ export async function addN5Words(): Promise<{ kanji: number; vocab: number; skip
     const findOwn = wordFinder(await db.notes.where('kind').equals('custom').toArray())
     const kanji = kanjiNotes.filter((note) => !existing.has(note.id))
     const missing = vocabNotes.filter((note) => !existing.has(note.id))
-    const vocab = missing.filter((note) => !findOwn(note))
-    await db.notes.bulkPut([...kanji, ...vocab])
+    const vocab: Note[] = []
+    const known = new Set<Note>()
+    for (const note of missing) {
+      const own = findOwn(note)
+      if (own) {
+        addMeaning(own, VOCAB_DECK.id, note.meaning)
+        known.add(own)
+      } else {
+        vocab.push(note)
+      }
+    }
+    await db.notes.bulkPut([...kanji, ...vocab, ...known])
     await db.cards.bulkPut([
       ...kanji.flatMap((note) => makeCardsForNote(note, KANJI_DECK)),
       ...vocab.flatMap((note) => makeCardsForNote(note, VOCAB_DECK)),

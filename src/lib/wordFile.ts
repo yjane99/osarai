@@ -1,5 +1,6 @@
 import type { Note } from '../types'
 import { hasFurigana, onlyFurigana, toOsaraiFurigana, withoutFurigana } from './furigana'
+import { otherMeanings } from './meanings'
 import { toRomaji } from './search'
 
 // Reads word lists: CSV files, and Anki's "Notes in Plain Text". Nothing here saves anything.
@@ -347,7 +348,7 @@ function isForeignText(cell: string): boolean {
 }
 
 export function wordsToCsv(notes: Note[]): string {
-  const rows = notes.map((note) => [note.expression, note.reading, note.meaning, note.example, note.exampleFurigana, note.exampleEn, note.tags.join('|')].map(csvEscape).join(','))
+  const rows = notes.map((note) => [note.expression, note.reading, [note.meaning, ...otherMeanings(note)].join('; '), note.example, note.exampleFurigana, note.exampleEn, note.tags.join('|')].map(csvEscape).join(','))
   // The invisible first character tells Excel that this is UTF-8. Without it, Japanese turns to nonsense there.
   return ['\uFEFFexpression,reading,meaning,sentence,sentence_furigana,sentence_english,tags', ...rows].join('\n')
 }

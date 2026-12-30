@@ -157,6 +157,7 @@ h1 { font-size: 1.7rem; }
 .page-title + p { margin: 4px 0 0; }
 .muted { color: var(--muted); }
 .jp { font-family: var(--jp); }
+.also-means { text-align: center; text-wrap: balance; }
 
 .card {
   background: var(--paper);
