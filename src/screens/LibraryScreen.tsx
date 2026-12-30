@@ -116,7 +116,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </button>
       </div>
 
-      <div className="row" role="group" aria-label="Show">
+      <div className={`row ${ownTabs.length > 0 ? 'filter-row' : ''}`} role="group" aria-label="Show">
         {BUILT_IN.map((item) => (
           <button key={item} className={`chip ${tab === item ? 'primary' : ''}`} aria-pressed={tab === item} onClick={() => change({ tab: item, level: null })}>
             {item}
@@ -169,6 +169,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
       ) : null}
       {listedIn ? <p className="muted" role="status">Added to {listedIn}.</p> : null}
 
+      {inOwn ? <h2 className="deck-heading">{current.name}</h2> : null}
       {searching && visible.length === 0 ? (
         <p className="muted">No matches in {current.name}.</p>
       ) : (tab === 'hiragana' || tab === 'katakana') && !searching ? (

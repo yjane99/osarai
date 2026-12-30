@@ -526,23 +526,25 @@ select.field {
 .stack details:not(.fold) > summary { padding: 10px 0; cursor: pointer; }
 .column-help { padding-top: 4px; }
 .stack-tight { display: grid; gap: 4px; }
-/* A filter that opens a list. */
-.chip-select {
-  max-width: 100%;
-  field-sizing: content;
+/* The four filters and the chevron share one line on a phone. */
+.filter-row { gap: 6px; }
+.filter-row .chip { flex: 1 1 auto; padding-inline: 7px; }
+/* Only the chevron shows. The choices are in the list it opens. */
+.filter-row .chip-select {
+  flex: 0 0 40px;
+  width: 40px;
+  align-self: stretch;
+  min-height: 40px;
+  padding: 0;
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 36px;
-  text-align: left;
-  text-overflow: ellipsis;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d7a74' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 16px;
+  color: transparent;
+  background: #efe6d8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c2b28' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
   cursor: pointer;
 }
-.chip-select.primary { background-color: var(--ink); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+.filter-row .chip-select.primary { color: transparent; background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 20px no-repeat; }
 .chip-select option { background: var(--paper); color: var(--ink); }
+.deck-heading { margin: 0; overflow-wrap: anywhere; }
 .deck-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .deck-title h2 { margin: 0; overflow-wrap: anywhere; }
