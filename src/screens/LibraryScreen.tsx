@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
 import { PageTitle } from '../components/PageTitle'
@@ -52,7 +52,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   const [selected, setSelected] = useState<string[]>([])
   const { level, query, shown } = view
 
-  // Decks only show up once they have words in them.
+  // Your notes and decks only show up once they have words in them.
   const tabs = useMemo(() => {
     const filled = new Set(notes.filter((note) => note.kind === 'custom').map((note) => note.deckId))
     return [
@@ -63,13 +63,8 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   // The deck you were looking at may have been deleted since.
   const current = tabs.find((item) => item.id === view.tab) ?? tabs[0]
   const tab = current.id
-
-  const strip = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const row = strip.current
-    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (row && chip) row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2
-  }, [tab])
+  const ownTabs = tabs.slice(BUILT_IN.length)
+  const inOwn = !BUILT_IN.includes(tab)
 
   function change(patch: Partial<View>) {
     // A new tab, level or search starts from the top again.
@@ -121,12 +116,18 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </button>
       </div>
 
-      <div className="chip-strip" ref={strip} role="group" aria-label="Show">
-        {tabs.map((item) => (
-          <button key={item.id} className={`chip ${tab === item.id ? 'primary' : ''}`} aria-pressed={tab === item.id} onClick={() => change({ tab: item.id, level: null })}>
-            {item.name}
+      <div className="row" role="group" aria-label="Show">
+        {BUILT_IN.map((item) => (
+          <button key={item} className={`chip ${tab === item ? 'primary' : ''}`} aria-pressed={tab === item} onClick={() => change({ tab: item, level: null })}>
+            {item}
           </button>
         ))}
+        {ownTabs.length > 0 ? (
+          <select className={`chip chip-select ${inOwn ? 'primary' : ''}`} aria-label="Your notes" value={inOwn ? tab : ''} onChange={(event) => change({ tab: event.target.value, level: null })}>
+            <option value="" disabled hidden>Your notes</option>
+            {ownTabs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        ) : null}
       </div>
 
       {levels.length > 1 ? (
