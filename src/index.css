@@ -168,6 +168,11 @@ h1 { font-size: 1.7rem; }
 .stack { display: grid; gap: 12px; align-content: start; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
+/* One line of filters that scrolls sideways, right to the edges of the screen. */
+.chip-strip { position: relative; display: flex; gap: 8px; margin-inline: -18px; padding-inline: 18px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.chip-strip::-webkit-scrollbar { display: none; }
+.chip-strip .chip { flex: none; max-width: 75vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .btn, .chip, .grade {
   font-weight: 500;
   border: 0;

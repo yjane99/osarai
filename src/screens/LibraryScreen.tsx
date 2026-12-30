@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
 import { PageTitle } from '../components/PageTitle'
@@ -10,13 +10,15 @@ import { matchesQuery } from '../lib/search'
 import { startSession } from '../lib/session'
 import type { Note } from '../types'
 
-type Tab = 'hiragana' | 'katakana' | 'kanji' | 'vocab'
-const TABS: Tab[] = ['hiragana', 'katakana', 'kanji', 'vocab']
+/** One of the built-in tabs, or the id of a deck with your own words. */
+type Tab = string
+const BUILT_IN: Tab[] = ['hiragana', 'katakana', 'kanji', 'vocab']
 
 function isInTab(note: Note, tab: Tab): boolean {
   if (tab === 'kanji') return note.kind === 'kanji'
-  if (tab === 'vocab') return note.kind === 'vocab' || note.kind === 'custom'
-  return note.kind === 'kana' && note.script === tab
+  if (tab === 'vocab') return note.kind === 'vocab'
+  if (tab === 'hiragana' || tab === 'katakana') return note.kind === 'kana' && note.script === tab
+  return note.kind === 'custom' && note.deckId === tab
 }
 
 interface View {
@@ -40,7 +42,7 @@ export function LibraryScreen() {
 }
 
 function Library({ visit, startSelecting }: { visit: string; startSelecting: boolean }) {
-  const { notes, settings, lists, mastery } = useLoaderData() as LoaderData<typeof libraryLoader>
+  const { notes, settings, lists, decks, mastery } = useLoaderData() as LoaderData<typeof libraryLoader>
   const navigate = useNavigate()
   const { revalidate } = useRevalidator()
   const [view, setView] = useState<View>(() => views.get(visit) ?? { tab: lastTab, level: null, query: '', shown: PAGE })
@@ -48,7 +50,26 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   const [listing, setListing] = useState(false)
   const [listedIn, setListedIn] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const { tab, level, query, shown } = view
+  const { level, query, shown } = view
+
+  // Decks only show up once they have words in them.
+  const tabs = useMemo(() => {
+    const filled = new Set(notes.filter((note) => note.kind === 'custom').map((note) => note.deckId))
+    return [
+      ...BUILT_IN.map((id) => ({ id, name: id })),
+      ...decks.filter((deck) => filled.has(deck.id)).map(({ id, name }) => ({ id, name })),
+    ]
+  }, [notes, decks])
+  // The deck you were looking at may have been deleted since.
+  const current = tabs.find((item) => item.id === view.tab) ?? tabs[0]
+  const tab = current.id
+
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = strip.current
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (row && chip) row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2
+  }, [tab])
 
   function change(patch: Partial<View>) {
     // A new tab, level or search starts from the top again.
@@ -75,11 +96,11 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   const elsewhere = useMemo(() => {
     if (!searching) return []
     const matches = notes.filter((note) => matchesQuery(note, query))
-    return TABS
-      .filter((item) => item !== tab)
-      .map((item) => ({ tab: item, count: matches.filter((note) => isInTab(note, item)).length }))
+    return tabs
+      .filter((item) => item.id !== tab)
+      .map((item) => ({ ...item, count: matches.filter((note) => isInTab(note, item.id)).length }))
       .filter((item) => item.count > 0)
-  }, [notes, query, searching, tab])
+  }, [notes, query, searching, tab, tabs])
 
   function toggle(id: string) {
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
@@ -100,10 +121,10 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </button>
       </div>
 
-      <div className="row">
-        {TABS.map((item) => (
-          <button key={item} className={`chip ${tab === item ? 'primary' : ''}`} aria-pressed={tab === item} onClick={() => change({ tab: item, level: null })}>
-            {item}
+      <div className="chip-strip" ref={strip} role="group" aria-label="Show">
+        {tabs.map((item) => (
+          <button key={item.id} className={`chip ${tab === item.id ? 'primary' : ''}`} aria-pressed={tab === item.id} onClick={() => change({ tab: item.id, level: null })}>
+            {item.name}
           </button>
         ))}
       </div>
@@ -124,7 +145,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         <div className="row">
           <span className="muted">Also in</span>
           {elsewhere.map((item) => (
-            <button key={item.tab} className="chip" onClick={() => change({ tab: item.tab, level: null })}>{item.tab} · {item.count}</button>
+            <button key={item.id} className="chip deck-chip" onClick={() => change({ tab: item.id, level: null })}>{item.name} · {item.count}</button>
           ))}
         </div>
       ) : null}
@@ -148,7 +169,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
       {listedIn ? <p className="muted" role="status">Added to {listedIn}.</p> : null}
 
       {searching && visible.length === 0 ? (
-        <p className="muted">No matches in {tab}.</p>
+        <p className="muted">No matches in {current.name}.</p>
       ) : (tab === 'hiragana' || tab === 'katakana') && !searching ? (
         <KanaTable
           script={tab}
@@ -187,7 +208,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
             </div>
           ))}
           {visible.length > shown ? <ShowMore left={visible.length - shown} onClick={() => change({ shown: shown + PAGE })} /> : null}
-          {tab === 'vocab' && visible.length === 0 ? <p className="muted">Add the N5 words in Settings, or your own in My notes.</p> : null}
+          {tab === 'vocab' && visible.length === 0 ? <p className="muted">Add the N5 words in Settings. Words you add in My notes get their own filter above.</p> : null}
         </div>
       )}
     </main>

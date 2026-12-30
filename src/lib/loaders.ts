@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from 'react-router-dom'
-import type { NewSource, Note } from '../types'
+import type { Deck, NewSource, Note } from '../types'
 import { db, getSettings } from './db'
 import { listChoices } from './lists'
 import { OWN_DECK_ID } from './notes'
@@ -33,8 +33,16 @@ export async function homeLoader() {
 }
 
 export async function libraryLoader() {
-  const [notes, logs, settings, lists] = await Promise.all([db.notes.toArray(), db.reviewLogs.toArray(), getSettings(), listChoices()])
-  return { notes, settings, lists, mastery: masteryByNote(logs) }
+  const [notes, logs, settings, lists, decks] = await Promise.all([
+    db.notes.toArray(), db.reviewLogs.toArray(), getSettings(), listChoices(), customDecks(),
+  ])
+  return { notes, settings, lists, decks, mastery: masteryByNote(logs) }
+}
+
+/** Your own words first, then decks from files, oldest first. */
+async function customDecks(): Promise<Deck[]> {
+  const decks = await db.decks.where('kind').equals('custom').toArray()
+  return [...decks.filter((deck) => deck.id === OWN_DECK_ID), ...decks.filter((deck) => deck.id !== OWN_DECK_ID)]
 }
 
 export async function entryLoader({ params }: LoaderFunctionArgs) {
@@ -64,12 +72,10 @@ export type ReviewQuestion = NonNullable<LoaderData<typeof reviewLoader>['questi
 export async function notesLoader() {
   const [notes, decks, settings] = await Promise.all([
     db.notes.where('kind').equals('custom').toArray(),
-    db.decks.where('kind').equals('custom').toArray(),
+    customDecks(),
     getSettings(),
   ])
-  // Ids sort by age, except your own words, which always come first.
-  const own = decks.filter((deck) => deck.id === OWN_DECK_ID)
-  return { notes, decks: [...own, ...decks.filter((deck) => deck.id !== OWN_DECK_ID)], wordsOff: !settings.newFrom.includes('words') }
+  return { notes, decks, wordsOff: !settings.newFrom.includes('words') }
 }
 
 export async function listsLoader() {
