@@ -355,6 +355,15 @@ select.field {
   text-decoration: none;
 }
 
+/* A word in the Library. When selecting, the whole row is the checkbox. */
+.word-row { width: 100%; justify-content: flex-start; align-items: center; gap: 14px; border-width: 0 0 1px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.word-text { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.word-text .jp { font-size: 1.3rem; }
+.round-check { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid #cfc5b4; border-radius: 50%; transition: background-color 160ms ease, border-color 160ms ease; }
+.round-check svg { width: 18px; height: 18px; fill: none; stroke: white; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(0.6); transition: opacity 120ms ease, transform 160ms var(--ease-out); }
+[aria-checked="true"] > .round-check { background: var(--ink); border-color: var(--ink); }
+[aria-checked="true"] > .round-check svg { opacity: 1; transform: none; }
+
 .heat {
   display: grid;
   grid-template-columns: repeat(14, 1fr);

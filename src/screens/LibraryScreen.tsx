@@ -215,17 +215,20 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </div>
       ) : (
         <div className="card">
-          {visible.slice(0, shown).map((note) => (
-            <div className="note-row" key={note.id}>
-              {selecting ? (
-                <button className="btn ghost" onClick={() => toggle(note.id)}>{selected.includes(note.id) ? 'Selected' : 'Select'}</button>
-              ) : null}
-              <Link to={`/entry/${note.id}`} style={{ flex: 1, textDecoration: 'none' }}>
-                <div className="jp" lang="ja" style={{ fontSize: '1.3rem' }}>{note.expression}</div>
-                <div className="muted" lang={settings.showFurigana ? 'ja' : undefined}>{settings.showFurigana ? note.reading : note.meaning}</div>
-              </Link>
-            </div>
-          ))}
+          {visible.slice(0, shown).map((note) => {
+            const text = (
+              <span className="word-text">
+                <span className="jp" lang="ja">{note.expression}</span>
+                <span className="muted" lang={settings.showFurigana ? 'ja' : undefined}>{settings.showFurigana ? note.reading : note.meaning}</span>
+              </span>
+            )
+            return selecting ? (
+              <button className="note-row word-row" key={note.id} role="checkbox" aria-checked={selected.includes(note.id)} onClick={() => toggle(note.id)}>
+                <span className="round-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-8.500" /></svg></span>
+                {text}
+              </button>
+            ) : <Link className="note-row word-row" key={note.id} to={`/entry/${note.id}`}>{text}</Link>
+          })}
           {visible.length > shown ? <ShowMore left={visible.length - shown} onClick={() => change({ shown: shown + PAGE })} /> : null}
           {tab === 'vocab' && visible.length === 0 ? <p className="muted">Add the N5 words in Settings. Words you add in My notes get their own filter above.</p> : null}
         </div>
