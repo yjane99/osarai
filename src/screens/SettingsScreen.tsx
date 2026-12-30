@@ -1,22 +1,21 @@
 import { useState } from 'react'
 import { Link, useLoaderData } from 'react-router-dom'
 import { PageTitle } from '../components/PageTitle'
-import { downloadFile, exportJson, notesToCsv, parseBackup, parseCsv, restoreBackup } from '../lib/backup'
-import { makeCardsForNote } from '../lib/cards'
+import { downloadFile, exportJson, readBackup, restoreBackup, type Backup } from '../lib/backup'
 import { db, getSettings, saveSettings } from '../lib/db'
-import { isoDay, uid } from '../lib/ids'
+import { isoDay } from '../lib/ids'
 import type { LoaderData, settingsLoader } from '../lib/loaders'
 import { importN5Pack, n5Imported } from '../lib/seed'
-import type { Note, Settings } from '../types'
+import type { Settings } from '../types'
 
 type Device = 'iphone' | 'android' | 'other'
 
 const DEVICE_NAME = { iphone: 'iPhone', android: 'Android' }
 
 const BACKUP_NOTE: Record<Device, string> = {
-  iphone: 'Safari and the Home Screen app keep separate data. Export before installing, then import inside the installed app.',
-  android: 'The installed app shares its data with the browser you installed it from. Export now and then, because clearing that browser’s site data clears this too.',
-  other: 'Export now and then, because clearing this browser’s site data clears your progress too. You can import the backup on another device.',
+  iphone: 'Safari and the Home Screen app keep separate data. Save a backup before installing, then restore it inside the installed app.',
+  android: 'The installed app shares its data with the browser you installed it from. Save a backup now and then, because clearing that browser’s site data clears this too.',
+  other: 'Save a backup now and then, because clearing this browser’s site data clears your progress too. You can restore the backup on another device.',
 }
 
 /** Only used to pick which instructions to show. */
@@ -31,44 +30,35 @@ export function SettingsScreen() {
   const [hasN5, setHasN5] = useState(saved.hasN5)
   const [message, setMessage] = useState('')
   const [n5Message, setN5Message] = useState('')
-  const [importName, setImportName] = useState('')
 
   async function update(patch: Partial<Settings>) {
     setSettings(await saveSettings(patch))
   }
 
-  async function onImportN5() {
+  async function onAddN5() {
     try {
       const result = await importN5Pack()
       setHasN5(true)
-      setN5Message(`Imported ${result.kanji} kanji and ${result.vocab} vocabulary items.`)
+      setN5Message(`Added ${result.kanji} kanji and ${result.vocab} words.`)
     } catch {
-      setN5Message('The N5 pack didn’t load. Check your connection, reopen Osarai and try again.')
+      setN5Message('The N5 kanji and words didn’t load. Check your connection, reopen Osarai and try again.')
     }
   }
 
-  async function onExportJson() {
+  async function onSaveBackup() {
     downloadFile(`osarai-backup-${isoDay(new Date())}.json`, await exportJson(), 'application/json')
   }
 
-  async function onExportCsv() {
-    downloadFile('osarai-notes.csv', notesToCsv(await db.notes.toArray()), 'text/csv')
-  }
-
-  async function onImportFile(file: File) {
-    setImportName(file.name)
+  async function onRestoreFile(file: File) {
     setMessage('')
     try {
-      const text = await file.text()
-      if (file.name.toLowerCase().endsWith('.json')) await restoreJson(text)
-      else await importCsv(text)
+      await restore(await readBackup(file))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The import failed. Your data was not changed.')
+      setMessage(error instanceof Error ? error.message : 'The backup wasn’t restored. Nothing was changed.')
     }
   }
 
-  async function restoreJson(text: string) {
-    const backup = parseBackup(text)
+  async function restore(backup: Backup) {
     const from = backup.exportedAt ? ` from ${new Date(backup.exportedAt).toLocaleString()}` : ''
     const ok = window.confirm(
       `Restore the backup${from}?\n\nIt has ${backup.notes.length} items and ${backup.reviewLogs.length} reviews. `
@@ -82,42 +72,6 @@ export function SettingsScreen() {
     setSettings(await getSettings())
     setHasN5(await n5Imported())
     setMessage(`Backup restored: ${backup.notes.length} items and ${backup.reviewLogs.length} reviews.`)
-  }
-
-  async function importCsv(text: string) {
-    const rows = parseCsv(text)
-    if (rows.length === 0) throw new Error('No notes found. The CSV needs expression, reading and meaning columns.')
-    const deck = await db.decks.get('deck_custom')
-    if (!deck) return
-    const keyOf = (row: Pick<Note, 'expression' | 'reading' | 'meaning'>) => JSON.stringify([row.expression, row.reading, row.meaning])
-    const seen = new Set((await db.notes.toArray()).map(keyOf))
-    const fresh = rows.filter((row) => {
-      const key = keyOf(row)
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-    const notes: Note[] = fresh.map((row) => ({
-      id: uid('note'),
-      deckId: deck.id,
-      kind: 'custom',
-      expression: row.expression,
-      reading: row.reading,
-      romaji: '',
-      meaning: row.meaning,
-      example: row.sentence,
-      exampleFurigana: '',
-      exampleEn: '',
-      tags: row.tags,
-      source: 'csv',
-      jlpt: '',
-    }))
-    await db.transaction('rw', db.notes, db.cards, async () => {
-      await db.notes.bulkPut(notes)
-      await db.cards.bulkPut(notes.flatMap((note) => makeCardsForNote(note, deck)))
-    })
-    const skipped = rows.length - notes.length
-    setMessage(`Imported ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} from CSV.${skipped ? ` Skipped ${skipped} you already have.` : ''}`)
   }
 
   const device = currentDevice()
@@ -172,8 +126,8 @@ export function SettingsScreen() {
 
       <div className="card stack">
         <h2>Content</h2>
-        <button className="btn accent" onClick={() => void onImportN5()} disabled={hasN5}>
-          {hasN5 ? 'N5 pack imported' : 'Import N5 kanji and vocabulary'}
+        <button className="btn accent" onClick={() => void onAddN5()} disabled={hasN5}>
+          {hasN5 ? 'N5 kanji and words added' : 'Add N5 kanji and words'}
         </button>
         {n5Message ? <div className="banner enter" role="status">{n5Message}</div> : null}
         <Link className="btn" to="/notes">My notes</Link>
@@ -183,21 +137,21 @@ export function SettingsScreen() {
       <div className="card stack">
         <h2>Backup</h2>
         <p className="muted">{BACKUP_NOTE[device]}</p>
-        <button className="btn" onClick={() => void onExportJson()}>Export JSON backup</button>
-        <button className="btn" onClick={() => void onExportCsv()}>Export notes CSV</button>
+        <button className="btn" onClick={() => void onSaveBackup()}>Save a backup</button>
+        <small className="muted">Everything, including your progress.</small>
         <label className="file-picker">
           <input
             type="file"
-            accept=".json,.csv,text/csv,application/json"
+            accept=".json,application/json"
             onChange={(e) => {
               const file = e.target.files?.[0]
-              // Cleared so choosing the same file again still triggers an import.
+              // Cleared so choosing the same file again still works.
               e.target.value = ''
-              if (file) void onImportFile(file)
+              if (file) void onRestoreFile(file)
             }}
           />
-          <span className="btn">Import backup or CSV</span>
-          <span className="muted">{importName || 'JSON or CSV, kept on this device'}</span>
+          <span className="btn">Restore a backup</span>
+          <small className="muted">Replaces everything on this device. Only for backups saved from Osarai.</small>
         </label>
         {message ? <div className="banner enter" role="status">{message}</div> : null}
       </div>

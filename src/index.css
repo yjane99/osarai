@@ -43,6 +43,7 @@
   --shadow: 0 10px 30px rgba(28, 43, 40, 0.08);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --press: 0.97;
   --enter-y: 6px;
   --jp: "Zen Maru Gothic Latin", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
@@ -354,6 +355,15 @@ select.field {
   text-decoration: none;
 }
 
+/* A word in the Library. When selecting, the whole row is the checkbox. */
+.word-row { width: 100%; justify-content: flex-start; align-items: center; gap: 14px; border-width: 0 0 1px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.word-text { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.word-text .jp { font-size: 1.3rem; }
+.round-check { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid #cfc5b4; border-radius: 50%; transition: background-color 160ms ease, border-color 160ms ease; }
+.round-check svg { width: 18px; height: 18px; fill: none; stroke: white; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(0.6); transition: opacity 120ms ease, transform 160ms var(--ease-out); }
+[aria-checked="true"] > .round-check { background: var(--ink); border-color: var(--ink); }
+[aria-checked="true"] > .round-check svg { opacity: 1; transform: none; }
+
 .heat {
   display: grid;
   grid-template-columns: repeat(14, 1fr);
@@ -519,6 +529,79 @@ select.field {
   pointer-events: none;
   width: 100%;
 }
+
+.show-more { width: 100%; margin-top: 12px; }
+.file-name { overflow-wrap: anywhere; }
+/* Room to tap, like the other controls. */
+.stack details:not(.fold) > summary { padding: 10px 0; cursor: pointer; }
+.column-help { padding-top: 4px; }
+.stack-tight { display: grid; gap: 4px; }
+/* The four filters and the chevron share one line on a phone. */
+.filter-row { gap: 6px; }
+.filter-row .chip { flex: 1 1 auto; padding-inline: 7px; }
+.filter-row .chip-more { flex: 0 0 40px; min-height: 40px; padding: 0; display: grid; place-items: center; }
+.chip-more svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 300ms var(--ease-drawer); }
+.chip-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* A sheet from the bottom, after Emil Kowalski's Vaul. */
+.drawer {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 560px;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: var(--ink);
+  outline: none;
+  transition: transform 450ms var(--ease-drawer);
+}
+.drawer::backdrop { background: rgba(28, 43, 40, 0.4); opacity: var(--shade, 1); transition: opacity 450ms var(--ease-drawer); }
+@starting-style {
+  .drawer[open] { transform: translateY(100%); }
+  .drawer[open]::backdrop { opacity: 0; }
+}
+.drawer-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 80dvh;
+  padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--paper);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Fills the gap underneath when the drawer is pulled up. */
+.drawer-sheet::after { content: ""; position: absolute; inset: 100% 0 auto; height: 50vh; background: var(--paper); }
+.drawer-handle { flex: none; width: 40px; height: 5px; margin: 0 auto 14px; border-radius: 99px; background: #d9d1c3; }
+.drawer h2 { flex: none; margin: 0 0 6px; }
+.drawer-list { min-height: 0; overflow: hidden; }
+.drawer-list.scrolls { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.drawer-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; text-align: left; cursor: pointer; }
+.drawer-item:last-child { border-bottom: 0; }
+.drawer-item:active { opacity: 0.6; }
+.drawer-item span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.drawer-item svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #c23b22; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.drawer-item[aria-pressed="true"] svg { opacity: 1; }
+html:has(.drawer[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .drawer::backdrop, .chip-more svg { transition: none; }
+}
+
+.deck-heading { margin: 0; overflow-wrap: anywhere; }
+.deck-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.deck-title h2 { margin: 0; overflow-wrap: anywhere; }
+.deck-title .btn { flex: none; }
+.column-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.column-picks label { display: grid; gap: 4px; min-width: 0; }
+.column-picks .field { text-overflow: ellipsis; }
+.damaged-list { max-height: 180px; margin-top: 8px; overflow: auto; font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
 
 .banner {
   background: #efe6d8;

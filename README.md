@@ -40,6 +40,20 @@ I wanted to learn Japanese. Most of the apps I found wanted a subscription first
 - **Free.** No ads, no account, and no paywall standing between you and 水.
 - **No lock-in.** Your progress stays on your device, you can export it whenever you like, and the code is open. If you leave, the crow will be sad, but it won't keep your data.
 
+## Bringing words from Anki
+
+Osarai can't open Anki decks (`.apkg`), but it can read Anki's text files:
+
+1. Export the deck from Anki as **Notes in Plain Text (.txt)**:
+   - **Android (AnkiDroid):** press and hold the deck, tap **Export deck**, and change the format.
+   - **Computer:** choose **File > Export**, then pick the format and the deck.
+2. In Osarai, open **My notes > Add words from a file** and choose that file.
+3. Name the deck, check the words, and add them.
+
+Each file becomes its own deck in **My notes**, where you can rename it, delete it, or stop new words from it.
+
+This brings the words, readings, meanings and example sentences, not your Anki progress, audio or pictures. CSV files work the same way. Backups are separate: they live in **Settings**, and restoring one replaces everything.
+
 ## Why no reminders?
 
 Apple and Google let native apps schedule reminders on your phone. Web apps are, for now, politely not invited. The way around it is to run a push server, and Osarai happily doesn't have one.
@@ -62,7 +76,7 @@ npm run build
 npm run preview
 ```
 
-Data stays in IndexedDB. On iPhone, export a JSON backup from Settings before moving from Safari to the Home Screen app, because the two keep separate data. On Android, the installed app shares its data with the browser you installed it from.
+Data stays in IndexedDB. On iPhone, save a backup in Settings before moving from Safari to the Home Screen app, because the two keep separate data. On Android, the installed app shares its data with the browser you installed it from.
 
 ## Licence
 

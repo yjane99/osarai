@@ -2,6 +2,12 @@ export function uid(prefix: string): string {
   return `${prefix}_${crypto.randomUUID()}`
 }
 
+/** Ids that sort in this order, and after any made earlier. New words are learned in the order of their ids. */
+export function idsInOrder(prefix: string, count: number): string[] {
+  const time = Date.now().toString(36).padStart(9, '0')
+  return Array.from({ length: count }, (_, index) => `${prefix}_${time}_${String(index).padStart(5, '0')}`)
+}
+
 export function startOfDay(date = new Date()): Date {
   const next = new Date(date)
   next.setHours(0, 0, 0, 0)

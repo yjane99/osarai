@@ -38,7 +38,9 @@ export async function buildSrsQueue(settings: Settings, now = new Date()): Promi
   return burySiblings([...dueLearning, ...dueReview, ...fresh], settings.burySiblings)
 }
 
-const DECK_ORDER = ['deck_kana', 'deck_kanji', 'deck_custom', 'deck_vocab']
+// Decks added from files come after your own words, oldest first, and before the N5 words.
+const DECK_ORDER = ['deck_kana', 'deck_kanji', 'deck_custom', 'file', 'deck_vocab']
+const deckRank = (deckId: string) => DECK_ORDER.indexOf(DECK_ORDER.includes(deckId) ? deckId : 'file')
 const TYPE_ORDER = { recognition: 0, reading: 1, production: 2 }
 // あいうえお order: all of hiragana, then all of katakana.
 const KANA_ORDER = new Map(
@@ -49,22 +51,28 @@ const KANA_ORDER = new Map(
 
 /** Study order for new cards. Within a note, recognition comes before recall. */
 export function compareNew(a: CardRecord, b: CardRecord): number {
-  return DECK_ORDER.indexOf(a.deckId) - DECK_ORDER.indexOf(b.deckId)
+  return deckRank(a.deckId) - deckRank(b.deckId)
+    || a.deckId.localeCompare(b.deckId)
     || (KANA_ORDER.get(a.noteId) ?? 0) - (KANA_ORDER.get(b.noteId) ?? 0)
     || a.noteId.localeCompare(b.noteId)
     || TYPE_ORDER[a.cardType] - TYPE_ORDER[b.cardType]
 }
 
-export const SOURCE_DECKS: Record<NewSource, string[]> = {
-  kana: ['deck_kana'],
-  kanji: ['deck_kanji'],
-  words: ['deck_custom', 'deck_vocab'],
+export function sourceOf(deckId: string): NewSource {
+  if (deckId === 'deck_kana') return 'kana'
+  return deckId === 'deck_kanji' ? 'kanji' : 'words'
+}
+
+/** Leaves out new cards from decks that are switched off in My notes. */
+async function withoutPausedDecks(cards: CardRecord[]): Promise<CardRecord[]> {
+  const paused = new Set(await db.decks.filter((deck) => Boolean(deck.paused)).primaryKeys())
+  return paused.size === 0 ? cards : cards.filter((card) => card.state !== State.New || !paused.has(card.deckId))
 }
 
 /** Orders new cards within each chosen source, then takes one from each in turn. */
 export function mixNewCards(cards: CardRecord[], sources: NewSource[], bury: boolean): CardRecord[] {
   const groups = sources.map((source) => burySiblings(
-    cards.filter((card) => SOURCE_DECKS[source].includes(card.deckId)).sort(compareNew),
+    cards.filter((card) => sourceOf(card.deckId) === source).sort(compareNew),
     bury,
   ))
   const longest = Math.max(0, ...groups.map((group) => group.length))
@@ -82,7 +90,8 @@ async function pickNewCards(cards: CardRecord[], settings: Settings, now: Date):
     const today = await db.reviewLogs.where('reviewedAt').aboveOrEqual(startOfDay(now).toISOString()).toArray()
     for (const item of [...due, ...today]) buried.add(item.noteId)
   }
-  const fresh = cards.filter((card) => !card.suspended && card.state === State.New && !buried.has(card.noteId))
+  const active = await withoutPausedDecks(cards)
+  const fresh = active.filter((card) => !card.suspended && card.state === State.New && !buried.has(card.noteId))
   return mixNewCards(fresh, settings.newFrom, settings.burySiblings).slice(0, limit)
 }
 
@@ -160,14 +169,14 @@ export function pickSmartQuiz(
   // Kana go both ways in turn: character to sound, then sound to character.
   const byId = new Map(active.map((card) => [card.id, card]))
   return picked.map((card, index) => {
-    if (!SOURCE_DECKS.kana.includes(card.deckId)) return card
+    if (sourceOf(card.deckId) !== 'kana') return card
     return byId.get(`${card.noteId}:${index % 2 === 0 ? 'production' : 'recognition'}`) ?? card
   })
 }
 
 export async function buildSmartQuiz(settings: Settings): Promise<CardRecord[]> {
   const allowance = Math.max(0, settings.newPerDay - await newCardsIntroducedToday())
-  return pickSmartQuiz(await db.cards.toArray(), await db.reviewLogs.toArray(), allowance, settings.newFrom)
+  return pickSmartQuiz(await withoutPausedDecks(await db.cards.toArray()), await db.reviewLogs.toArray(), allowance, settings.newFrom)
 }
 
 export async function queueCounts(settings: Settings, now = new Date()): Promise<QueueCounts> {

@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router-dom'
 import { AddToList } from '../components/AddToList'
+import { Drawer } from '../components/Drawer'
 import { PageTitle } from '../components/PageTitle'
+import { ShowMore } from '../components/ShowMore'
 import { HIRAGANA_ROWS, katakanaOf } from '../lib/kana'
 import type { libraryLoader, LoaderData } from '../lib/loaders'
 import { cardsForNotes } from '../lib/queue'
@@ -9,25 +11,36 @@ import { matchesQuery } from '../lib/search'
 import { startSession } from '../lib/session'
 import type { Note } from '../types'
 
-type Tab = 'hiragana' | 'katakana' | 'kanji' | 'vocab'
-const TABS: Tab[] = ['hiragana', 'katakana', 'kanji', 'vocab']
+/** One of the built-in tabs, or the id of a deck with your own words. */
+type Tab = string
+const BUILT_IN: Tab[] = ['hiragana', 'katakana', 'kanji', 'vocab']
 
 function isInTab(note: Note, tab: Tab): boolean {
   if (tab === 'kanji') return note.kind === 'kanji'
-  if (tab === 'vocab') return note.kind === 'vocab' || note.kind === 'custom'
-  return note.kind === 'kana' && note.script === tab
+  if (tab === 'vocab') return note.kind === 'vocab'
+  if (tab === 'hiragana' || tab === 'katakana') return note.kind === 'kana' && note.script === tab
+  return note.kind === 'custom' && note.deckId === tab
 }
 
 interface View {
   tab: Tab
   level: string | null
   query: string
+  /** How many words are drawn. Thousands at once would freeze a phone. */
+  shown: number
 }
+
+const PAGE = 100
 
 // Kept while the app is open. Each visit has its own entry, so Back finds the page as you left it,
 // and a new visit starts on the last tab with the filters cleared.
 const views = new Map<string, View>()
 let lastTab: Tab = 'hiragana'
+
+function remember(visit: string, view: View) {
+  views.set(visit, view)
+  lastTab = view.tab
+}
 
 export function LibraryScreen() {
   const { key, state } = useLocation()
@@ -35,21 +48,36 @@ export function LibraryScreen() {
 }
 
 function Library({ visit, startSelecting }: { visit: string; startSelecting: boolean }) {
-  const { notes, settings, lists, mastery } = useLoaderData() as LoaderData<typeof libraryLoader>
+  const { notes, settings, lists, decks, mastery } = useLoaderData() as LoaderData<typeof libraryLoader>
   const navigate = useNavigate()
   const { revalidate } = useRevalidator()
-  const [view, setView] = useState<View>(() => views.get(visit) ?? { tab: lastTab, level: null, query: '' })
+  const [view, setView] = useState<View>(() => views.get(visit) ?? { tab: lastTab, level: null, query: '', shown: PAGE })
   const [selecting, setSelecting] = useState(startSelecting)
   const [listing, setListing] = useState(false)
   const [listedIn, setListedIn] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const { tab, level, query } = view
+  const { level, query, shown } = view
+
+  // Your notes and decks only show up once they have words in them.
+  const tabs = useMemo(() => {
+    const filled = new Set(notes.filter((note) => note.kind === 'custom').map((note) => note.deckId))
+    return [
+      ...BUILT_IN.map((id) => ({ id, name: id })),
+      ...decks.filter((deck) => filled.has(deck.id)).map(({ id, name }) => ({ id, name })),
+    ]
+  }, [notes, decks])
+  // The deck you were looking at may have been deleted since.
+  const current = tabs.find((item) => item.id === view.tab) ?? tabs[0]
+  const tab = current.id
+  const ownTabs = tabs.slice(BUILT_IN.length)
+  const inOwn = !BUILT_IN.includes(tab)
+  const [choosing, setChoosing] = useState(false)
 
   function change(patch: Partial<View>) {
-    const next = { ...view, ...patch }
+    // A new tab, level or search starts from the top again.
+    const next = { ...view, shown: PAGE, ...patch }
     setView(next)
-    views.set(visit, next)
-    lastTab = next.tab
+    remember(visit, next)
   }
 
   const inTab = useMemo(() => notes.filter((note) => isInTab(note, tab)), [notes, tab])
@@ -69,11 +97,11 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
   const elsewhere = useMemo(() => {
     if (!searching) return []
     const matches = notes.filter((note) => matchesQuery(note, query))
-    return TABS
-      .filter((item) => item !== tab)
-      .map((item) => ({ tab: item, count: matches.filter((note) => isInTab(note, item)).length }))
+    return tabs
+      .filter((item) => item.id !== tab)
+      .map((item) => ({ ...item, count: matches.filter((note) => isInTab(note, item.id)).length }))
       .filter((item) => item.count > 0)
-  }, [notes, query, searching, tab])
+  }, [notes, query, searching, tab, tabs])
 
   function toggle(id: string) {
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
@@ -94,13 +122,30 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </button>
       </div>
 
-      <div className="row">
-        {TABS.map((item) => (
+      <div className={`row ${ownTabs.length > 0 ? 'filter-row' : ''}`} role="group" aria-label="Show">
+        {BUILT_IN.map((item) => (
           <button key={item} className={`chip ${tab === item ? 'primary' : ''}`} aria-pressed={tab === item} onClick={() => change({ tab: item, level: null })}>
             {item}
           </button>
         ))}
+        {ownTabs.length > 0 ? (
+          <button className={`chip chip-more ${inOwn ? 'primary' : ''}`} aria-label="Your notes" aria-haspopup="dialog" aria-expanded={choosing} onClick={() => setChoosing(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        ) : null}
       </div>
+
+      {choosing ? (
+        <Drawer title="Your notes" onClosed={() => setChoosing(false)}>
+          {ownTabs.map((item) => (
+            <button key={item.id} className="drawer-item" aria-pressed={item.id === tab} onClick={() => change({ tab: item.id, level: null })}>
+              <span>{item.name}</span>
+              <small className="muted">{notes.filter((note) => isInTab(note, item.id)).length.toLocaleString()}</small>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
+            </button>
+          ))}
+        </Drawer>
+      ) : null}
 
       {levels.length > 1 ? (
         <div className="row" role="group" aria-label="JLPT level">
@@ -118,7 +163,7 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         <div className="row">
           <span className="muted">Also in</span>
           {elsewhere.map((item) => (
-            <button key={item.tab} className="chip" onClick={() => change({ tab: item.tab, level: null })}>{item.tab} · {item.count}</button>
+            <button key={item.id} className="chip deck-chip" onClick={() => change({ tab: item.id, level: null })}>{item.name} · {item.count}</button>
           ))}
         </div>
       ) : null}
@@ -141,8 +186,9 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
       ) : null}
       {listedIn ? <p className="muted" role="status">Added to {listedIn}.</p> : null}
 
+      {inOwn ? <h2 className="deck-heading">{current.name}</h2> : null}
       {searching && visible.length === 0 ? (
-        <p className="muted">No matches in {tab}.</p>
+        <p className="muted">No matches in {current.name}.</p>
       ) : (tab === 'hiragana' || tab === 'katakana') && !searching ? (
         <KanaTable
           script={tab}
@@ -169,18 +215,22 @@ function Library({ visit, startSelecting }: { visit: string; startSelecting: boo
         </div>
       ) : (
         <div className="card">
-          {visible.map((note) => (
-            <div className="note-row" key={note.id}>
-              {selecting ? (
-                <button className="btn ghost" onClick={() => toggle(note.id)}>{selected.includes(note.id) ? 'Selected' : 'Select'}</button>
-              ) : null}
-              <Link to={`/entry/${note.id}`} style={{ flex: 1, textDecoration: 'none' }}>
-                <div className="jp" lang="ja" style={{ fontSize: '1.3rem' }}>{note.expression}</div>
-                <div className="muted" lang={settings.showFurigana ? 'ja' : undefined}>{settings.showFurigana ? note.reading : note.meaning}</div>
-              </Link>
-            </div>
-          ))}
-          {tab === 'vocab' && visible.length === 0 ? <p className="muted">Import N5 vocabulary from Settings, or add your own notes.</p> : null}
+          {visible.slice(0, shown).map((note) => {
+            const text = (
+              <span className="word-text">
+                <span className="jp" lang="ja">{note.expression}</span>
+                <span className="muted" lang={settings.showFurigana ? 'ja' : undefined}>{settings.showFurigana ? note.reading : note.meaning}</span>
+              </span>
+            )
+            return selecting ? (
+              <button className="note-row word-row" key={note.id} role="checkbox" aria-checked={selected.includes(note.id)} onClick={() => toggle(note.id)}>
+                <span className="round-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-8.500" /></svg></span>
+                {text}
+              </button>
+            ) : <Link className="note-row word-row" key={note.id} to={`/entry/${note.id}`}>{text}</Link>
+          })}
+          {visible.length > shown ? <ShowMore left={visible.length - shown} onClick={() => change({ shown: shown + PAGE })} /> : null}
+          {tab === 'vocab' && visible.length === 0 ? <p className="muted">Add the N5 words in Settings. Words you add in My notes get their own filter above.</p> : null}
         </div>
       )}
     </main>

@@ -11,6 +11,8 @@ export interface Deck {
   enableReading: boolean
   enableProduction: boolean
   desiredRetention: number
+  /** No new words from this deck. Started ones are still reviewed. */
+  paused?: boolean
 }
 
 export interface Note {

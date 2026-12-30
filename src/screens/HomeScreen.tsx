@@ -67,7 +67,7 @@ export function HomeScreen() {
           })}
         </div>
         {!available.includes('kanji') ? (
-          <p className="muted">Want kanji and words too? <Link to="/settings">Import the N5 pack</Link>.</p>
+          <p className="muted">Want kanji and words too? <Link to="/settings">Add the N5 set</Link>.</p>
         ) : null}
         {newFrom.length === 0 ? <p className="muted">No new cards, reviews only.</p> : null}
         {resume ? (

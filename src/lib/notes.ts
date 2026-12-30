@@ -1,7 +1,11 @@
-import type { Note } from '../types'
+import type { CardType, Deck, Note } from '../types'
 import { makeCardsForNote } from './cards'
 import { db } from './db'
-import { uid } from './ids'
+import { idsInOrder, uid } from './ids'
+import { hasJapanese, isBroken, type Word } from './wordFile'
+
+/** The deck for words you add yourself. Every other custom deck came from a file. */
+export const OWN_DECK_ID = 'deck_custom'
 
 export type NoteDraft = Pick<Note, 'expression' | 'reading' | 'meaning' | 'example' | 'jlpt'>
 
@@ -10,7 +14,7 @@ export const EMPTY_DRAFT: NoteDraft = { expression: '', reading: '', meaning: ''
 export async function createNote(draft: NoteDraft): Promise<Note> {
   return saveNote({
     id: uid('note'),
-    deckId: 'deck_custom',
+    deckId: OWN_DECK_ID,
     kind: 'custom',
     romaji: '',
     exampleFurigana: '',
@@ -46,5 +50,92 @@ export async function deleteNote(id: string): Promise<void> {
     })
     const undo = await db.undo.get('last')
     if (undo?.card.noteId === id) await db.undo.delete('last')
+  })
+}
+
+/**
+ * Adds words from a file to the deck with this name, all or none. Makes the deck if it is new.
+ * Decks stay separate, so other decks can have the same word. One already in this deck only gets the details it was missing.
+ */
+export async function addWords(words: Word[], deckName: string): Promise<{ deck: Deck | null; added: number; completed: number; skipped: number }> {
+  const keyOf = (word: Pick<Note, 'expression' | 'reading' | 'meaning'>) => JSON.stringify([word.expression, word.reading, word.meaning])
+  return db.transaction('rw', db.decks, db.notes, db.cards, async () => {
+    const own = await db.decks.get(OWN_DECK_ID)
+    if (!own) throw new Error(`Missing deck ${OWN_DECK_ID}`)
+    const name = deckName.trim() || own.name
+    const existing = (await db.decks.where('kind').equals('custom').toArray()).find((item) => item.name.toLowerCase() === name.toLowerCase())
+    const deck: Deck = existing ?? { ...own, id: idsInOrder('deck', 1)[0], name, paused: false }
+    const ids = idsInOrder('note', words.length)
+    const known = new Map((await db.notes.where('deckId').equals(deck.id).toArray()).map((note) => [keyOf(note), note]))
+    const added: Note[] = []
+    const completed = new Set<Note>()
+    for (const word of words) {
+      const key = keyOf(word)
+      const old = known.get(key)
+      if (!old) {
+        const note: Note = { ...word, id: ids[added.length], deckId: deck.id, kind: 'custom', romaji: '', source: 'file', jlpt: '' }
+        known.set(key, note)
+        added.push(note)
+      } else if (fillGaps(old, word) && !added.includes(old)) {
+        completed.add(old)
+      }
+    }
+    // A file with nothing new shouldn't leave an empty deck behind.
+    if (!existing && added.length > 0) await db.decks.add(deck)
+    await db.notes.bulkPut([...added, ...completed])
+    await db.cards.bulkPut(added.flatMap((note) => makeCardsForNote(note, deck)))
+    return { deck: existing || added.length > 0 ? deck : null, added: added.length, completed: completed.size, skipped: words.length - added.length - completed.size }
+  })
+}
+
+/** Never replaces what is there, and only adds a translation or furigana to the sentence it belongs to. */
+function fillGaps(note: Note, word: Word): boolean {
+  const before = JSON.stringify(note)
+  note.example ||= word.example
+  if (note.example === word.example) {
+    note.exampleFurigana ||= word.exampleFurigana
+    note.exampleEn ||= word.exampleEn
+  }
+  if (note.tags.length === 0) note.tags = word.tags
+  return JSON.stringify(note) !== before
+}
+
+/**
+ * Older versions read any file as a word list, so an Anki deck became thousands of nonsense words (source "csv").
+ * Finds those. Some of the nonsense is plain letters, so once there is damage, words from a file with no Japanese count too.
+ */
+export function findDamagedWords(notes: Note[]): Note[] {
+  const fromFile = notes.filter((note) => note.source === 'csv')
+  const broken = new Set(fromFile.filter((note) => isBroken([note.expression, note.reading, note.meaning, note.example, ...note.tags].join(' '))))
+  if (broken.size === 0) return []
+  return fromFile.filter((note) => broken.has(note) || !hasJapanese(note.expression + note.reading))
+}
+
+const CARD_TYPES: CardType[] = ['recognition', 'reading', 'production']
+
+/** Like deleteNote, for thousands at once. */
+export async function deleteNotes(ids: string[]): Promise<void> {
+  const gone = new Set(ids)
+  await db.transaction('rw', db.notes, db.cards, db.lists, db.undo, async () => {
+    await db.notes.bulkDelete(ids)
+    await db.cards.bulkDelete(ids.flatMap((id) => CARD_TYPES.map((type) => `${id}:${type}`)))
+    await db.lists.toCollection().modify((list) => {
+      list.noteIds = list.noteIds.filter((id) => !gone.has(id))
+    })
+    const undo = await db.undo.get('last')
+    if (undo && gone.has(undo.card.noteId)) await db.undo.delete('last')
+  })
+}
+
+export async function updateDeck(id: string, change: Pick<Partial<Deck>, 'name' | 'paused'>): Promise<void> {
+  await db.decks.update(id, change)
+}
+
+/** Removes a deck from a file, with its words. Review logs stay, so streaks and totals do not change. */
+export async function deleteDeck(id: string): Promise<void> {
+  if (id === OWN_DECK_ID) return
+  await db.transaction('rw', db.decks, db.notes, db.cards, db.lists, db.undo, async () => {
+    await deleteNotes(await db.notes.where('deckId').equals(id).primaryKeys())
+    await db.decks.delete(id)
   })
 }
